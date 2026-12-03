@@ -53,7 +53,7 @@ function doGet(e) {
 const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'cancelBooking', 'requestReschedule', 'cancelRequest',
   'adminLogin', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
   'adminCancelBooking', 'adminResolveRequest', 'adminSendReminder', 'adminSaveSettings', 'adminSaveAdmin', 'adminDeleteAdmin',
-  'adminExport', 'adminListExports'];
+  'adminExport', 'adminListExports', 'adminNewProject'];
 
 function doPost(e) {
   let out;
@@ -366,6 +366,31 @@ function adminSaveSettings(token, s) {
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).clearContent();
   sh.getRange(2, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
   return true;
+}
+
+/** Mulai project baru: hapus SEMUA booking (dan opsional semua guru), lalu ganti judul/subjudul. Admin & pengaturan lain tetap. */
+function adminNewProject(token, title, subtitle, deleteTeachers) {
+  auth_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const nb = clearSheet_(SH.B, B_COLS);
+    const nt = deleteTeachers ? clearSheet_(SH.T, T_COLS) : 0;
+    const cur = getSettings_();
+    if (title) cur.title = clean_(title, 200);
+    if (subtitle != null) cur.subtitle = clean_(subtitle, 200);
+    const sh = sheet_(SH.S, ['key', 'value']);
+    const rows = Object.keys(cur).map(k => [k, safe_(cur[k])]);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).clearContent();
+    sh.getRange(2, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
+    return { bookings: nb, teachers: nt };
+  } finally { lock.releaseLock(); }
+}
+
+function clearSheet_(name, cols) {
+  const sh = sheet_(name, cols), n = Math.max(0, sh.getLastRow() - 1);
+  if (n > 0) sh.getRange(2, 1, n, sh.getLastColumn()).clearContent();
+  return n;
 }
 
 /** Tambah admin baru, atau ganti password admin yang sudah ada (termasuk diri sendiri). */

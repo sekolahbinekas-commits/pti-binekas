@@ -305,6 +305,7 @@ const Mock=(()=>{
     adminSaveBooking(tk,b){auth(tk);return saveB(b,true)},
     adminCancelBooking(tk,c){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();save();return true},
     adminSendReminder(tk,codes){auth(tk);return db.bookings.filter(b=>codes.includes(b.code)&&b.status==='Aktif').length},
+    adminNewProject(tk,t,s,dt){auth(tk);const nb=db.bookings.length,nt=dt?db.teachers.length:0;db.bookings=[];if(dt)db.teachers=[];if(t)db.settings.title=t;if(s!=null)db.settings.subtitle=s;save();return{bookings:nb,teachers:nt}},
     adminSaveSettings(tk,s){auth(tk);db.settings={...db.settings,...s};save();return true},
     adminSaveAdmin(tk,e,p){auth(tk);e=String(e||'').trim().toLowerCase();if(!okEmail(e))throw new Error('Format email admin belum benar.');if(String(p||'').length<8)throw new Error('Password minimal 8 karakter.');db.admins[e]=p;save();return true},
     adminDeleteAdmin(tk,e){const me=auth(tk);if(e===me)throw new Error('Tidak bisa menghapus akun yang sedang dipakai.');delete db.admins[e];save();return true},
@@ -654,10 +655,25 @@ function renderAS(){const s=A.D.settings;$('#a-s').innerHTML=`<div class="card" 
   <label class="f"><span>Alamat halaman (link untuk orang tua)</span><input type="text" id="spu" value="${esc(s.publicUrl)}" placeholder="https://….github.io/pti-binekas/"><span class="hint">Dipakai untuk tombol di email dan kotak "Link untuk orang tua". Kosongkan untuk memakai link Apps Script.</span></label>
   <label class="f"><span>Kontak admin untuk orang tua</span><input type="text" id="sct" value="${esc(s.contact)}" placeholder="Contoh: TU SD Binekas · 0812-xxxx-xxxx (WA) · pti.sdbinekas@gmail.com"><span class="hint">Tampil saat orang tua mengajukan pindah jadwal, dan di email.</span></label>
   <label class="f"><span>Info untuk orang tua</span><textarea id="si">${esc(s.info)}</textarea><span class="hint">Baris pertama tampil di atas halaman orang tua. Semua baris tampil setelah pendaftaran berhasil dan di email konfirmasi.</span></label>
-  <div class="actions" style="justify-content:flex-end"><button class="btn" id="ssave">Simpan pengaturan</button></div></div>`}
+  <div class="actions" style="justify-content:flex-end"><button class="btn" id="ssave">Simpan pengaturan</button></div></div>
+<div class="card" style="max-width:820px;margin-top:16px;border:1px solid #f1c4c4"><h2>Project baru</h2><p class="sub">Mulai periode PTI berikutnya. <b>Semua booking akan dihapus permanen.</b> Ekspor dulu di tab "Ekspor &amp; arsip" bila perlu arsip. Daftar guru tetap ada (kecuali Anda centang di bawah), akun admin dan pengaturan lain tidak berubah.</p>
+  <button class="btn" id="snew" style="background:#b42318">+ Project baru</button></div>`}
 $('#a-s').addEventListener('click',async e=>{if(e.target.id!=='ssave')return;
   const s={publicUrl:$('#spu').value.trim(),contact:$('#sct').value.trim(),open:$('#so').checked?'true':'false',title:$('#st').value.trim(),subtitle:$('#ss').value.trim(),info:$('#si').value.trim()};
   busy(e.target,1,'Menyimpan…');try{await call('adminSaveSettings',s);toast('Pengaturan tersimpan');await reload()}catch(err){toast(err.message,1)}finally{busy(e.target,0)}});
+
+$('#a-s').addEventListener('click',async e=>{if(e.target.id!=='snew')return;
+  const s=A.D.settings;const w=document.createElement('div');w.className='modal-bg';w.style.cssText='position:fixed;inset:0;background:rgba(20,16,60,.55);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';
+  w.innerHTML=`<div class="card" style="max-width:480px;width:100%"><h2>Project baru</h2><p class="sub">Semua booking (${A.D.bookings.length}) akan dihapus dan tidak bisa dikembalikan.</p>
+  <label class="f"><span>Judul baru</span><input type="text" id="npt" value="${esc(s.title)}"></label>
+  <label class="f"><span>Subjudul baru</span><input type="text" id="nps" value="${esc(s.subtitle)}"></label>
+  <label class="check"><input type="checkbox" id="npg"> Hapus juga semua guru (mulai dari daftar kosong)</label>
+  <label class="f"><span>Ketik HAPUS untuk melanjutkan</span><input type="text" id="npc" autocomplete="off"></label>
+  <div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="npx">Batal</button><button class="btn" id="npok" style="background:#b42318">Hapus &amp; mulai baru</button></div></div>`;
+  document.body.appendChild(w);
+  w.querySelector('#npx').onclick=()=>w.remove();
+  w.querySelector('#npok').onclick=async ev=>{if(w.querySelector('#npc').value.trim()!=='HAPUS'){toast('Ketik HAPUS dulu.',1);return}
+    busy(ev.target,1,'Menghapus…');try{const r=await call('adminNewProject',w.querySelector('#npt').value.trim(),w.querySelector('#nps').value.trim(),w.querySelector('#npg').checked);w.remove();toast(r.bookings+' booking'+(r.teachers?' dan '+r.teachers+' guru':'')+' dihapus. Project baru siap.');await reload()}catch(err){toast(err.message,1);busy(ev.target,0)}}});
 
 /* ---- Tab: akun admin ---- */
 function renderAU(){const D=A.D;$('#a-u').innerHTML=`<div class="card" style="max-width:820px"><h2>Akun admin</h2><p class="sub">Siapa saja yang bisa masuk ke halaman admin.</p>
