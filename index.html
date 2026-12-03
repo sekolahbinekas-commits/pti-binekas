@@ -155,7 +155,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="card">
     <div id="closed" hidden><h2>Pendaftaran sedang ditutup</h2><p class="sub" style="margin:0">Pendaftaran PTI belum dibuka atau sudah ditutup. Silakan hubungi sekolah.</p></div>
     <div class="pane" data-step="1" hidden>
-      <h2>Mau bertemu siapa?</h2><p class="sub">Pilih jenis guru dulu.</p>
+      <h2>Mau bertemu siapa?</h2><p class="sub" id="catSub">Pilih jenis guru dulu.</p>
       <div class="cats" id="cats"><div class="load">Memuat daftar guru…</div></div>
       <div id="lvl2"></div>
       <div class="tlist" id="tlist"></div>
@@ -363,6 +363,7 @@ function renderTeachers(){const cats=CATS.filter(c=>S.teachers.some(t=>catOf(t)=
   if(!cats.includes(S.cat))S.cat=cats.length===1?cats[0]:'';
   $('#cats').innerHTML=cats.length?cats.map(c=>`<button class="cat ${S.cat===c?'on':''}" data-c="${c}"><b>${CATL[c]}</b><small>${CATD[c]}</small></button>`).join(''):'<p class="empty">Belum ada jadwal guru yang dibuka.</p>';
   $('#cats').hidden=cats.length===1&&S.cat;
+  $('#catSub').textContent=cats.length>1?'Pilih jenis guru dulu.':S.cat==='bidang'?'Pilih pelajaran, lalu pilih gurunya.':'Pilih kelas anak, lalu pilih jadwalnya.';
   const inC=S.teachers.filter(t=>catOf(t)===S.cat);let list=[];
   if(!S.cat){$('#lvl2').innerHTML='';$('#tlist').innerHTML='';return}
   if(S.cat==='bidang'){const units=[...new Set(inC.map(t=>t.unit).filter(Boolean))].sort();if(S.unit&&!units.includes(S.unit))S.unit='';
