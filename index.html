@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pendaftaran PTI Binekas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  warm, tidy school front office
+   IDEA   the sign-up sheet taped to the classroom door, one row per time slot
+   PICTURE the booking sheet itself: teacher cards, then a grid of time slots
+   COLOUR Binekas indigo band, white paper, pencil-yellow for the chosen slot
+   TYPE   Plus Jakarta Sans, LAYOUT one calm column for parents, wide tables for admin */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f8,#0e0e1a);--paper:light-dark(#fff,#17172a);--ink:light-dark(#16172a,#ececf6);
+--mute:light-dark(#5a5e73,#a9acc6);--line:light-dark(#dfe0ea,#2c2d45);--brand:#241c80;--brand2:light-dark(#241c80,#aaa4ff);
+--soft:light-dark(#ecebfa,#1f1d3e);--acc:#ffc83d;--accInk:#3a2b00;--bad:light-dark(#b3261e,#ff8f86);--badSoft:light-dark(#fdecea,#3a1b19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.demo{background:var(--acc);color:var(--accInk);font-size:13px;padding:8px max(5vw,16px);display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+.demo a,.demo button{background:none;border:0;text-decoration:underline;cursor:pointer;padding:0;color:inherit;font-weight:700}
+.demo a.on{text-decoration:none;background:var(--accInk);color:var(--acc);padding:2px 8px;border-radius:6px}
+header{background:var(--brand);color:#fff;padding:28px max(5vw,16px) 0}
+.hin{max-width:880px;margin:0 auto}
+header small{opacity:.8;font-weight:600}
+header h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:4px 0 6px;text-wrap:balance;font-weight:800}
+header p{margin:0 0 18px;opacity:.88;max-width:62ch}
+header.adm{padding-bottom:20px}header.adm h1{font-size:clamp(24px,4vw,32px)}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;font-weight:600;opacity:.8;white-space:nowrap}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:880px;margin:0 auto;padding:24px max(4vw,14px) 64px}
+main.wide{max-width:1180px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,30px)}
+.card+.card{margin-top:14px}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 20px;padding:0}
+.steps li{font-size:13px;font-weight:600;color:var(--mute);border-top:4px solid var(--line);padding-top:8px}
+.steps li.done{border-color:var(--brand2);color:var(--ink)}.steps li.on{border-color:var(--acc);color:var(--ink)}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}h3{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:9px 16px;min-height:44px;cursor:pointer;font-weight:600;font-size:14px}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.chip small{font-weight:500;opacity:.75;margin-left:4px}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;font-size:16px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-height:46px}
+textarea{min-height:90px;resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label.f,div.f{display:block;margin-bottom:14px}.f>span{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.f>span i{color:var(--bad);font-style:normal}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.tlist{display:grid;gap:10px;margin-top:14px}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.cat{border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:16px;text-align:left;cursor:pointer;min-height:88px}
+.cat b{display:block;font-size:17px}.cat small{color:var(--mute);font-size:13px}
+.cat:hover{border-color:var(--brand2)}.cat.on{background:var(--brand);border-color:var(--brand);color:#fff}.cat.on small{color:rgba(255,255,255,.8)}
+.lvl2{margin-top:18px}.lvl2>span{display:block;font-weight:700;font-size:14px;margin-bottom:8px}
+.sw{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
+.sw input{appearance:none;width:42px;height:24px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;flex:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:#1e9e5a}.sw input:checked::after{left:21px}
+.bulk{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+@media(max-width:700px){.bulk{grid-template-columns:minmax(0,1fr)}}
+.tcard{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:14px 16px;cursor:pointer;min-height:72px}
+.tcard:hover:not(:disabled){border-color:var(--brand2);background:var(--soft)}
+.tcard:disabled{opacity:.55;cursor:not-allowed}
+.av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--soft);color:var(--brand2);display:grid;place-items:center;font-weight:800}
+.tinfo{flex:1}.tinfo b{display:block}.tinfo small{color:var(--mute)}
+.free{font-size:13px;font-weight:700;color:var(--brand2);white-space:nowrap}.free.none{color:var(--bad)}
+.pick{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.link{background:none;border:0;color:var(--brand2);font-weight:700;cursor:pointer;padding:8px;min-height:40px;text-decoration:underline;white-space:nowrap}
+.link.red{color:var(--bad)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;margin-top:16px}
+.slot{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:12px 8px;min-height:56px;cursor:pointer;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.slot small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.slot:hover:not(:disabled){border-color:var(--brand2)}
+.slot.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.slot.on small{color:var(--accInk)}
+.slot:disabled{cursor:not-allowed;background:var(--bg);color:var(--mute);text-decoration:line-through}
+.btn{border:0;border-radius:12px;padding:12px 20px;min-height:48px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.danger{background:var(--bad);color:light-dark(#fff,#2a0d0b)}
+.btn.sm{min-height:40px;padding:8px 14px;font-size:14px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-top:20px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex:1;min-width:140px;border:1px solid var(--line);border-radius:12px;padding:11px 14px;cursor:pointer;display:flex;gap:8px;align-items:center;min-height:46px}
+.seg label:has(input:disabled){opacity:.45;cursor:not-allowed;background:var(--bg)}.seg label small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.seg label:has(input:checked){border-color:var(--brand2);background:var(--soft);font-weight:600}
+.check{display:flex;gap:10px;align-items:center;cursor:pointer;margin-bottom:12px}.check input{width:20px;height:20px;flex:none}
+.done-mark{width:64px;height:64px;border-radius:50%;background:var(--acc);display:grid;place-items:center;margin-bottom:12px}
+.code{font-size:clamp(28px,6vw,40px);font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+dl.det{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 14px;margin:16px 0;font-size:15px}
+dl.det dt{color:var(--mute)}dl.det dd{margin:0;font-weight:600}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 16px;white-space:pre-line}
+.warn{background:var(--badSoft);color:var(--bad);border-radius:12px;padding:12px 14px;font-weight:600}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--brand2);white-space:nowrap}
+.badge.x{background:var(--badSoft);color:var(--bad)}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.stat b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.stat span{font-size:13px;color:var(--mute)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.share{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.xopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.xopt{border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:16px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.xopt:hover:not(:disabled){border-color:var(--brand2);background:var(--soft)}.xopt:disabled{opacity:.6;cursor:wait}
+.xopt b{font-size:17px}.xopt span{font-size:13px;color:var(--mute)}.xopt span.xic{color:#fff;font-size:12px}.xopt em{font-style:normal;font-size:12px;font-weight:700;color:var(--brand2);margin-top:auto}
+.xic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
+.dl a{color:var(--brand2);font-weight:600;margin-right:12px;white-space:nowrap}
+@media(max-width:700px){.xopts{grid-template-columns:minmax(0,1fr)}.xopt{min-height:0}}
+.share code{flex:1;min-width:200px;font-weight:600;color:var(--brand2);overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mute);font-weight:700;padding:8px;border-bottom:2px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
+td.acts{white-space:nowrap;text-align:right}
+tr.emp td{color:var(--mute)}
+.muted{color:var(--mute)}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pills span,.pills label{background:var(--soft);border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.pills label{padding:6px 12px;cursor:pointer}
+.pills button{border:0;background:none;cursor:pointer;font-size:16px;line-height:1;padding:4px 8px;color:var(--mute)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:20}
+.dlg .card{max-width:440px;width:100%}
+.login{max-width:440px;margin:0 auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+#toast.show{opacity:1}#toast.bad{background:var(--bad);color:#fff}
+.load{color:var(--mute);padding:30px 0;text-align:center}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:700px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.steps li{font-size:12px}dl.det{grid-template-columns:minmax(0,1fr)}dl.det dd{margin-bottom:6px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}td.acts{text-align:start;padding-inline-start:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="demo" id="demo" hidden><b>Mode demo</b><span>Lihat:</span><a href="#booking" id="dmP">Halaman orang tua</a><a href="#admin" id="dmA">Halaman admin</a><span>· Login admin demo: <b>admin@contoh.com</b> / <b>binekas123</b></span><button id="resetDemo">Reset data demo</button></div>
+
+<!-- ================= HALAMAN ORANG TUA ================= -->
+<div id="P" hidden>
+<header><div class="hin">
+  <small id="hSub"></small>
+  <h1 id="hTitle">Pendaftaran PTI</h1>
+  <p id="hInfo">Pilih guru dan jam pertemuan yang paling cocok untuk Anda.</p>
+  <nav><a href="#booking" data-v="booking">Pilih jadwal</a><a href="#cek" data-v="cek">Cek / batalkan</a></nav>
+</div></header>
+<main>
+<section id="v-booking">
+  <ol class="steps"><li>Guru</li><li>Jadwal</li><li>Data</li><li>Selesai</li></ol>
+  <div class="card">
+    <div id="closed" hidden><h2>Pendaftaran sedang ditutup</h2><p class="sub" style="margin:0">Pendaftaran PTI belum dibuka atau sudah ditutup. Silakan hubungi sekolah.</p></div>
+    <div class="pane" data-step="1" hidden>
+      <h2>Mau bertemu siapa?</h2><p class="sub">Pilih jenis guru dulu.</p>
+      <div class="cats" id="cats"><div class="load">Memuat daftar guru…</div></div>
+      <div id="lvl2"></div>
+      <div class="tlist" id="tlist"></div>
+    </div>
+    <div class="pane" data-step="2" hidden>
+      <div class="pick" id="pickT"></div>
+      <h2>Pilih hari dan jam</h2><p class="sub">Jam yang dicoret sudah dipesan orang tua lain.</p>
+      <div class="row" id="dates"></div>
+      <div class="slots" id="slots"></div>
+      <div class="actions"><button class="btn ghost" data-go="1">Kembali</button><button class="btn" id="toData" disabled>Lanjut isi data</button></div>
+    </div>
+    <div class="pane" data-step="3" hidden>
+      <div class="pick" id="pickS"></div>
+      <h2>Data orang tua dan anak</h2><p class="sub">Konfirmasi jadwal dikirim ke email Anda.</p>
+      <div class="note row between" id="savedNote" hidden style="white-space:normal"><span>Data terisi dari pendaftaran sebelumnya: <b id="savedWho"></b></span><span class="row" style="gap:0"><button type="button" class="link" id="otherChild">Isi untuk anak lain</button><button type="button" class="link red" id="forget">Bukan saya</button></span></div>
+      <form id="fData" novalidate>
+        <div class="grid2">
+          <label class="f"><span>Nama orang tua/wali <i>*</i></span><input type="text" id="pName" autocomplete="name"></label>
+          <label class="f"><span>Email <i>*</i></span><input type="email" id="pEmail" autocomplete="email" placeholder="nama@contoh.com"></label>
+          <label class="f"><span>Nama anak <i>*</i></span><input type="text" id="sName"></label>
+          <label class="f"><span>Kelas <i>*</i></span><select id="sClass"></select></label>
+        </div>
+        <div class="f"><span>Mode pertemuan</span>
+          <div class="seg"><label><input type="radio" name="mode" value="Tatap muka" checked> <span>Tatap muka di sekolah<small class="mnote"></small></span></label><label><input type="radio" name="mode" value="Online"> <span>Online (video call)<small class="mnote"></small></span></label></div><p class="hint" id="modeHint" hidden></p></div>
+        <label class="f"><span>Hal yang ingin dibahas</span><textarea id="pTopic" placeholder="Contoh: perkembangan di kelas, kebiasaan belajar, persiapan ujian…"></textarea></label>
+        <div class="actions"><button type="button" class="btn ghost" data-go="2">Kembali</button><button class="btn" id="send">Kirim pendaftaran</button></div>
+      </form>
+    </div>
+    <div class="pane" data-step="4" hidden id="doneBox"></div>
+  </div>
+</section>
+<section id="v-cek" hidden>
+  <div class="card">
+    <h2>Cek atau batalkan jadwal</h2><p class="sub">Masukkan kode booking (ada di email konfirmasi) dan email yang dipakai saat mendaftar.</p>
+    <form id="fCek" class="grid2" novalidate>
+      <label class="f"><span>Kode booking</span><input type="text" id="cCode" placeholder="PTI-XXXX" autocapitalize="characters"></label>
+      <label class="f"><span>Email</span><input type="email" id="cEmail" placeholder="nama@contoh.com"></label>
+      <div><button class="btn">Cari jadwal</button></div>
+    </form>
+    <div id="cekRes"></div>
+  </div>
+</section>
+</main>
+</div>
+
+<!-- ================= HALAMAN ADMIN ================= -->
+<div id="A" hidden>
+<header class="adm"><div class="hin" style="max-width:1180px">
+  <small id="aSub">Admin</small>
+  <div class="row between"><h1 id="aTitle" style="margin:4px 0 0">Admin PTI</h1><span id="aMe" class="row" hidden><span id="aMeEmail" style="opacity:.85;font-size:14px"></span><button class="btn ghost sm" id="logout" style="color:#fff;border-color:rgba(255,255,255,.4)">Keluar</button></span></div>
+</div></header>
+<main id="aMain" class="wide">
+  <div class="card login" id="login">
+    <h2>Masuk admin</h2><p class="sub">Khusus guru dan staf sekolah.</p>
+    <form id="fLogin" novalidate>
+      <label class="f"><span>Email</span><input type="email" id="lEmail" autocomplete="username"></label>
+      <label class="f"><span>Password</span><input type="password" id="lPass" autocomplete="current-password"></label>
+      <button class="btn" style="width:100%">Masuk</button>
+    </form>
+  </div>
+  <div id="dash" hidden>
+    <div class="share" id="shareBox"></div>
+    <div class="tabs" id="atabs" style="margin-bottom:14px"><button class="chip on" data-a="b">Jadwal &amp; booking</button><button class="chip" data-a="g">Guru</button><button class="chip" data-a="x">Ekspor &amp; arsip</button><button class="chip" data-a="s">Pengaturan</button><button class="chip" data-a="u">Akun admin</button></div>
+    <div id="a-b"></div><div id="a-g" hidden></div><div id="a-x" hidden></div><div id="a-s" hidden></div><div id="a-u" hidden></div>
+  </div>
+</main>
+</div>
+
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="card"><p id="dlgMsg" style="margin-top:0;font-weight:600"></p><label class="check" id="dlgChkL" hidden><input type="checkbox" id="dlgChk" checked> <span id="dlgChkT"></span></label><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="dlgNo">Batal</button><button class="btn danger" id="dlgOk">Ya</button></div></div></div>
+<div id="toast" role="status"></div>
+
+<script>var SRV_PAGE='<?= page ?>',SRV_VIEW='<?= view ?>',SRV_CODE='<?= code ?>';if(SRV_PAGE.charAt(0)==='<')SRV_PAGE=SRV_VIEW=SRV_CODE='';</script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=d=>{const[y,m,x]=String(d).split('-').map(Number);return new Date(y,m-1,x)};
+const fmtDate=d=>pd(d).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const fmtShort=d=>pd(d).toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'});
+const toMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+const fromMin=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const key=(t,d,h)=>t+'|'+d+'|'+h;
+const okEmail=e=>/^\S+@\S+\.\S+$/.test(String(e).trim());
+const initials=n=>String(n).replace(/^(bu|pak|ms\.?|mr\.?|mrs\.?|miss)\s+/i,'').split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+const isOn=v=>String(v)!=='false';
+const ALLC=['1 Gumujeng','1 Someah','2 Gentur','2 Rancage','3 Calakan','3 Rancingeus','3 Singer','4 Gumanti','4 Jatmika','4 Marahmay','5 Binangkit','5 Macakal','5 Rucita','6 Gumilang','6 Sonagar','6 Parigel'];
+const MODEL={both:'Tatap muka & online',online:'Hanya online',offline:'Hanya tatap muka'};
+const modesOf=t=>MODEL[t.modes]?t.modes:'both';
+const modeFor=(t,w)=>modesOf(t)==='online'?'Online':modesOf(t)==='offline'?'Tatap muka':(w==='Online'?'Online':'Tatap muka');
+const CATL={kelas:'Guru kelas',bidang:'Guru bidang studi',tasmi:'Tasmi'};const CATS=['kelas','bidang','tasmi'];
+const catOf=t=>CATL[t.cat]?t.cat:'bidang';
+const clsOf=t=>String(t.classes||'').split('|').map(x=>x.trim()).filter(Boolean);
+const clsSort=a=>a.sort((x,y)=>((ALLC.indexOf(x)+1)||99)-((ALLC.indexOf(y)+1)||99)||x.localeCompare(y));
+function slotsFor(t){const out=[];const ds=String(t.dates||'').split(',').map(s=>s.trim()).filter(Boolean).sort();
+  const s=toMin(t.start||'08:00'),e=toMin(t.end||'12:00'),d=+t.duration||15,g=+t.gap||0;if(d<5)return out;
+  const bs=t.breakStart&&t.breakEnd?toMin(t.breakStart):-1,be=bs>=0?toMin(t.breakEnd):-1;
+  for(const date of ds)for(let m=s;m+d<=e;m+=d+g){if(bs>=0&&m<be&&m+d>bs){m=be-d-g;continue}out.push({date,time:fromMin(m),end:fromMin(m+d)})}return out}
+
+/* ---------- Backend demo (dipakai bila halaman tidak berjalan di Google Apps Script) ---------- */
+const Mock=(()=>{
+  const K='pti-binekas-demo-v7';
+  const lv=(a,b)=>ALLC.filter(c=>+c[0]>=a&&+c[0]<=b).join('|');
+  const G=[['Pak Anggi','Sport','Level 1–3',1,3],['Pak Yopi','Music','Level 1–4',1,4],['Pak Agam','Sport','Level 4–6',4,6],['Pak Aldy','Music','Level 5–6',5,6],['Bu Irena Putri','Berenang','Perempuan · Level 1–6',1,6],['Pak Riffa','Berenang','Laki-laki · Level 3–4',3,4],['Pak Teguh','Religion','Level 5–6',5,6],['Bu Tirani','Religion','Level 1–2',1,2],['Pak Yana','Budaya Jawa Barat','Level 1–6',1,6],['Bu Pirda','Religion','Level 3–4',3,4],['Ms Devina','English','Level 1–4',1,4],['Ms Indah','English','Level 5–6',5,6]];
+  const seed=()=>({admins:{'admin@contoh.com':'binekas123'},tokens:{},
+    settings:{title:'Pendaftaran PTI',subtitle:'SD Binekas · Semester 1 TA 2026/2027',info:'Senin–Selasa, 21–22 Desember 2026. Sesi 15–30 menit.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link video call dikirim guru lewat email.',open:'true',contact:'TU SD Binekas · pti.sdbinekas@gmail.com'},
+    teachers:(()=>{const base={room:'',email:'',dates:'2026-12-21,2026-12-22',start:'08:00',end:'16:00',gap:'0',breakStart:'11:30',breakEnd:'12:30',modes:'both'};const L=G.map((g,i)=>({...base,id:'G'+(i+1),cat:'bidang',name:g[0],unit:g[1],kelas:g[2],classes:lv(g[3],g[4]),duration:'15',active:'true'}));
+      ALLC.filter(c=>c!=='6 Parigel').forEach((c,i)=>{L.push({...base,id:'K'+(i+1),cat:'kelas',name:'Kelas '+c.slice(2),unit:'',kelas:'Level '+c[0],classes:c,duration:'30',active:c[0]<='2'?'true':'false'});L.push({...base,id:'T'+(i+1),cat:'tasmi',name:'Tasmi '+c,unit:'',kelas:'Level '+c[0],classes:c,duration:'15',active:c[0]<='2'?'true':'false'})});return L})(),
+    bookings:[
+      {code:'PTI-7KQ2',teacherId:'G3',teacherName:'Pak Agam',room:'',date:'2026-12-21',time:'08:00',end:'08:15',parentName:'Ibu Maya',studentName:'Arka',studentClass:'5 Rucita',email:'maya@contoh.com',mode:'Tatap muka',topic:'Perkembangan stamina',status:'Aktif',createdAt:'2026-12-02 19:10',updatedAt:''},
+      {code:'PTI-M4D8',teacherId:'G3',teacherName:'Pak Agam',room:'',date:'2026-12-21',time:'08:30',end:'08:45',parentName:'Bapak Yoga',studentName:'Kirana',studentClass:'4 Jatmika',email:'yoga@contoh.com',mode:'Online',topic:'',status:'Aktif',createdAt:'2026-12-02 20:41',updatedAt:'',reqDate:'2026-12-22',reqTime:'13:00',reqEnd:'13:15',reqNote:'Tanggal 21 ada acara kantor',reqAt:'2026-12-03 08:10'},
+      {code:'PTI-W9PH',teacherId:'G11',teacherName:'Ms Devina',room:'',date:'2026-12-21',time:'09:00',end:'09:15',parentName:'Ibu Laras',studentName:'Bima',studentClass:'2 Gentur',email:'laras@contoh.com',mode:'Tatap muka',topic:'Kemampuan speaking',status:'Aktif',createdAt:'2026-12-03 07:02',updatedAt:''}]});
+  let db;try{db=JSON.parse(localStorage.getItem(K))}catch(e){}if(!db||!db.teachers)db=seed();
+  const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}};
+  const cp=o=>JSON.parse(JSON.stringify(o));
+  const auth=t=>{const e=db.tokens[t];if(!e||!db.admins[e])throw new Error('SESI_HABIS: Sesi admin berakhir. Silakan masuk lagi.');return e};
+  const now=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+fromMin(d.getHours()*60+d.getMinutes())};
+  const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c;do{c='PTI-'+Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('')}while(db.bookings.some(b=>b.code===c));return c};
+  const own=(c,e)=>db.bookings.find(b=>b.code===String(c||'').trim().toUpperCase()&&b.email.toLowerCase()===String(e||'').trim().toLowerCase());
+  const matchT=(t,g)=>g==='all'||(g.startsWith('cat:')&&catOf(t)===g.slice(4))||(g.startsWith('unit:')&&catOf(t)==='bidang'&&String(t.unit).toLowerCase()===g.slice(5).toLowerCase())||(g.startsWith('ids:')&&g.slice(4).split(',').includes(t.id));
+  const occ=ex=>{const o=new Set();db.bookings.forEach(b=>{if(b.status!=='Aktif'||b.code===ex)return;o.add(key(b.teacherId,b.date,b.time));if(b.reqDate)o.add(key(b.teacherId,b.reqDate,b.reqTime))});return o};
+  const clr=b=>{b.reqDate=b.reqTime=b.reqEnd=b.reqNote=b.reqAt=''};
+  function saveB(p,admin){
+    if(!admin&&!isOn(db.settings.open))throw new Error('Pendaftaran PTI sedang ditutup.');
+    const t=db.teachers.find(x=>x.id===p.teacherId&&(admin||isOn(x.active)));if(!t)throw new Error('Guru tidak ditemukan.');
+    const s=slotsFor(t).find(x=>x.date===p.date&&x.time===p.time);if(!s)throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
+    const pn=String(p.parentName||'').trim(),sn=String(p.studentName||'').trim(),em=String(p.email||'').trim().toLowerCase();
+    if(!pn||!sn)throw new Error('Nama orang tua dan nama anak wajib diisi.');if(!okEmail(em))throw new Error('Email belum benar.');if(!p.studentClass)throw new Error('Kelas anak wajib dipilih.');
+    const code=String(p.code||'').toUpperCase(),old=code?db.bookings.find(b=>b.code===code):null;if(code&&!old)throw new Error('Booking tidak ditemukan.');
+    if(occ(code).has(key(t.id,s.date,s.time)))throw new Error(admin?'Jam ini sudah dipakai booking lain.':'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
+    if(!admin){const dup=db.bookings.find(b=>b.status==='Aktif'&&b.teacherId===t.id&&b.email===em&&b.studentName.trim().toLowerCase()===sn.toLowerCase());if(dup)throw new Error('Anda sudah punya jadwal dengan guru ini (kode '+dup.code+'). Batalkan dulu di menu Cek / batalkan jika ingin ganti jam.')}
+    const b={code:old?old.code:newCode(),teacherId:t.id,teacherName:t.name,room:t.room||'',date:s.date,time:s.time,end:s.end,parentName:pn,studentName:sn,studentClass:p.studentClass,email:em,mode:modeFor(t,p.mode),topic:String(p.topic||'').trim(),status:'Aktif',createdAt:old?old.createdAt:now(),updatedAt:old?now():''};
+    if(old){['reqDate','reqTime','reqEnd','reqNote','reqAt'].forEach(k=>b[k]=old[k]||'');if(b.reqDate===b.date&&b.reqTime===b.time)clr(b);Object.assign(old,b)}else db.bookings.push(b);save();return cp(b)}
+  return{
+    getPublicData:()=>cp({settings:db.settings,teachers:db.teachers.filter(t=>isOn(t.active)).map(({email,...t})=>t),taken:[...occ('')]}),
+    createBooking:p=>saveB(p,false),
+    findBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan. Periksa kode dan email yang dipakai saat mendaftar.');return cp(b)},
+    cancelBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();save();return cp(b)},
+    adminLogin(e,p){e=String(e||'').trim().toLowerCase();if(db.admins[e]!==p)throw new Error('Email atau password salah.');const t=Math.random().toString(36).slice(2)+Date.now();db.tokens[t]=e;save();return{token:t,email:e}},
+    adminLogout(t){delete db.tokens[t];save();return true},
+    adminData(t){const me=auth(t);return cp({me,admins:Object.keys(db.admins).sort(),parentUrl:'',adminUrl:'',settings:db.settings,teachers:db.teachers,bookings:db.bookings})},
+    adminSaveTeacher(tk,t){auth(tk);if(!String(t.name||'').trim())throw new Error('Nama guru wajib diisi.');
+      if(!t.id){t.id='G'+Date.now().toString(36).toUpperCase();db.teachers.push(t)}else{const i=db.teachers.findIndex(x=>x.id===t.id);if(i<0)throw new Error('Guru tidak ditemukan.');db.teachers[i]=t}
+      db.bookings.forEach(b=>{if(b.teacherId===t.id){b.teacherName=t.name;b.room=t.room}});save();return true},
+    adminDeleteTeacher(tk,id){auth(tk);if(db.bookings.some(b=>b.teacherId===id&&b.status==='Aktif'))throw new Error('Guru ini masih punya booking aktif. Batalkan atau pindahkan dulu bookingnya, atau sembunyikan gurunya saja.');db.teachers=db.teachers.filter(t=>t.id!==id);save();return true},
+    adminSaveBooking(tk,b){auth(tk);return saveB(b,true)},
+    adminCancelBooking(tk,c){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();save();return true},
+    adminSendReminder(tk,codes){auth(tk);return db.bookings.filter(b=>codes.includes(b.code)&&b.status==='Aktif').length},
+    adminSaveSettings(tk,s){auth(tk);db.settings={...db.settings,...s};save();return true},
+    adminSaveAdmin(tk,e,p){auth(tk);e=String(e||'').trim().toLowerCase();if(!okEmail(e))throw new Error('Format email admin belum benar.');if(String(p||'').length<8)throw new Error('Password minimal 8 karakter.');db.admins[e]=p;save();return true},
+    adminDeleteAdmin(tk,e){const me=auth(tk);if(e===me)throw new Error('Tidak bisa menghapus akun yang sedang dipakai.');delete db.admins[e];save();return true},
+    requestReschedule(c,e,d,h,n){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');if(b.status!=='Aktif')throw new Error('Booking ini sudah dibatalkan.');if(b.reqDate)throw new Error('Masih ada permintaan pindah yang menunggu admin.');
+      const t=db.teachers.find(x=>x.id===b.teacherId);const s=t&&slotsFor(t).find(x=>x.date===d&&x.time===h);if(!s)throw new Error('Jam tersebut tidak tersedia.');if(s.date===b.date&&s.time===b.time)throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
+      if(occ(b.code).has(key(t.id,s.date,s.time)))throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');Object.assign(b,{reqDate:s.date,reqTime:s.time,reqEnd:s.end,reqNote:String(n||'').trim(),reqAt:now()});save();return cp(b)},
+    cancelRequest(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');clr(b);save();return cp(b)},
+    adminResolveRequest(tk,c,ok){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b||!b.reqDate)throw new Error('Permintaan tidak ditemukan atau sudah diproses.');
+      if(ok){if(occ(b.code).has(key(b.teacherId,b.reqDate,b.reqTime)))throw new Error('Jam yang diminta sudah terpakai booking lain.');b.date=b.reqDate;b.time=b.reqTime;b.end=b.reqEnd}b.updatedAt=now();clr(b);save();return true},
+    adminBulk(tk,target,field,value){auth(tk);if(field==='active')value=String(value)==='false'?'false':'true';let n=0;db.teachers.forEach(t=>{if(!matchT(t,target))return;const cur=field==='modes'?modesOf(t):(isOn(t.active)?'true':'false');if(cur!==value){t[field]=value;n++}});save();return n},
+    adminExport(tk){auth(tk);return{demo:true}},
+    adminListExports(tk){auth(tk);return{folderUrl:'',files:[]}},
+    resetDemo(){db=seed();save();return true}};
+})();
+
+/* Alamat API Google Apps Script (…/exec). Diisi saat halaman di-host di luar Apps Script (mis. GitHub Pages). */
+const API_URL='';
+const GAS=typeof google!=='undefined'&&google.script&&google.script.run;
+const LIVE=!!(GAS||API_URL);
+function api(fn,...a){if(!GAS&&API_URL)return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})})
+    .then(r=>{if(!r.ok)throw new Error('Server tidak merespons ('+r.status+'). Coba lagi.');return r.json()},()=>{throw new Error('Koneksi gagal. Periksa internet lalu coba lagi.')})
+    .then(j=>{if(!j.ok)throw new Error(String(j.error||'Terjadi kesalahan').replace(/^Error:\s*/,''));return j.data});
+  if(GAS)return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error((e&&e.message||String(e)).replace(/^Error:\s*/,''))))[fn](...a));
+  return new Promise((res,rej)=>setTimeout(()=>{try{res(Mock[fn](...a))}catch(e){rej(e)}},160))}
+
+/* ---------- UI helpers ---------- */
+let tt;function toast(m,bad){const t=$('#toast');t.textContent=String(m).replace(/^SESI_HABIS:\s*/,'');t.className='show'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3800)}
+function ask(msg,ok='Ya',chk){return new Promise(r=>{$('#dlgMsg').textContent=msg;$('#dlgOk').textContent=ok;$('#dlgChkL').hidden=!chk;if(chk){$('#dlgChkT').textContent=chk;$('#dlgChk').checked=true}
+  $('#dlg').hidden=false;$('#dlgOk').focus();const done=v=>{$('#dlg').hidden=true;$('#dlgOk').onclick=$('#dlgNo').onclick=null;r(v&&chk?{notify:$('#dlgChk').checked}:v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false)})}
+function busy(btn,on,label){if(!btn)return;if(on){btn.dataset.l=btn.textContent;btn.textContent=label||'Memproses…';btn.disabled=true}else{btn.textContent=btn.dataset.l||btn.textContent;btn.disabled=false}}
+function copy(text,ok){navigator.clipboard.writeText(text).then(()=>toast(ok||'Disalin')).catch(()=>toast('Tidak bisa menyalin otomatis. Salin manual: '+text,1))}
+function gcal(b){const d=b.date.replace(/-/g,'');const q=new URLSearchParams({action:'TEMPLATE',text:'PTI dengan '+b.teacherName,dates:d+'T'+b.time.replace(':','')+'00/'+d+'T'+b.end.replace(':','')+'00',ctz:'Asia/Jakarta',details:'Kode booking: '+b.code+'\nAnak: '+b.studentName+' ('+b.studentClass+')\nMode: '+b.mode,location:b.room||''});return 'https://calendar.google.com/calendar/render?'+q}
+function detail(b){return `<dl class="det"><dt>Guru</dt><dd>${esc(b.teacherName)}</dd><dt>Hari</dt><dd>${esc(fmtDate(b.date))}</dd><dt>Jam</dt><dd>${esc(b.time)}–${esc(b.end)} WIB</dd><dt>Tempat</dt><dd>${esc(b.mode==='Online'?'Online (link dikirim guru)':(b.room||'Di sekolah'))}</dd><dt>Anak</dt><dd>${esc(b.studentName)} · ${esc(b.studentClass)}</dd><dt>Orang tua</dt><dd>${esc(b.parentName)}</dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.topic?`<dt>Topik</dt><dd>${esc(b.topic)}</dd>`:''}</dl>`}
+function tHead(t,extra){return `<span class="av">${esc(initials(t.name))}</span><span class="tinfo"><b>${esc(t.name)}</b><small>${esc(extra)}</small></span>`}
+
+const PAGE=(()=>{const s=typeof SRV_PAGE==='string'?SRV_PAGE:'';if(s==='admin'||s==='parent')return()=>s;return()=>location.hash==='#admin'?'admin':'parent'})();
+
+/* =================================================================
+   HALAMAN ORANG TUA
+   ================================================================= */
+const S={prof:null,settings:{},teachers:[],taken:new Set(),cat:'',unit:'',kc:'',tid:'',date:'',time:'',step:1,last:null,cek:null,loaded:false};
+const T=()=>S.teachers.find(t=>t.id===S.tid);
+async function loadPublic(){const d=await api('getPublicData');S.settings=d.settings||{};S.teachers=d.teachers||[];S.taken=new Set(d.taken||[]);S.loaded=true;renderHead()}
+function renderHead(){const s=S.settings;$('#hTitle').textContent=s.title||'Pendaftaran PTI';$('#hSub').textContent=s.subtitle||'';$('#hInfo').textContent=s.info?s.info.split('\n')[0]:'';document.title=s.title||'Pendaftaran PTI';
+  const open=isOn(s.open);$('#closed').hidden=open;$('#v-booking .steps').hidden=!open;if(!open)$$('#v-booking .pane').forEach(p=>p.hidden=true)}
+function go(n){S.step=n;if(!isOn(S.settings.open))return;$$('#v-booking .pane').forEach(p=>p.hidden=+p.dataset.step!==n);
+  $$('.steps li').forEach((li,i)=>{li.classList.toggle('on',i+1===n);li.classList.toggle('done',i+1<n)});
+  if(n===1)renderTeachers();if(n===2)renderSlots();if(n===3)renderForm();if(n===4)renderDone();window.scrollTo({top:0,behavior:'smooth'})}
+const freeCount=t=>slotsFor(t).filter(s=>!S.taken.has(key(t.id,s.date,s.time))).length;
+const PK='pti-binekas-ortu';
+function loadProf(){try{const p=JSON.parse(localStorage.getItem(PK));return p&&p.email?p:null}catch(e){return null}}
+function saveProf(p){S.prof=p;try{p?localStorage.setItem(PK,JSON.stringify(p)):localStorage.removeItem(PK)}catch(e){}}
+const childClass=()=>S.prof&&S.prof.studentClass||'';
+const CATD={kelas:'Wali kelas anak',bidang:'Sport, Music, English, Religion, dan lainnya',tasmi:'Tasmi per kelas'};
+function renderTeachers(){const cats=CATS.filter(c=>S.teachers.some(t=>catOf(t)===c));
+  if(!cats.includes(S.cat))S.cat=cats.length===1?cats[0]:'';
+  $('#cats').innerHTML=cats.length?cats.map(c=>`<button class="cat ${S.cat===c?'on':''}" data-c="${c}"><b>${CATL[c]}</b><small>${CATD[c]}</small></button>`).join(''):'<p class="empty">Belum ada jadwal guru yang dibuka.</p>';
+  $('#cats').hidden=cats.length===1&&S.cat;
+  const inC=S.teachers.filter(t=>catOf(t)===S.cat);let list=[];
+  if(!S.cat){$('#lvl2').innerHTML='';$('#tlist').innerHTML='';return}
+  if(S.cat==='bidang'){const units=[...new Set(inC.map(t=>t.unit).filter(Boolean))].sort();if(S.unit&&!units.includes(S.unit))S.unit='';
+    $('#lvl2').innerHTML=`<div class="lvl2"><span>Pelajaran</span><div class="row">${['',...units].map(u=>`<button class="chip ${S.unit===u?'on':''}" data-u="${esc(u)}">${u?esc(u):'Semua'}</button>`).join('')}</div></div>`;
+    list=inC.filter(t=>!S.unit||t.unit===S.unit)}
+  else{const cl=clsSort([...new Set(inC.flatMap(clsOf))]);if(S.kc&&!cl.includes(S.kc))S.kc='';if(!S.kc&&cl.includes(childClass()))S.kc=childClass();
+    $('#lvl2').innerHTML=`<div class="lvl2"><span>Kelas anak</span><div class="row">${cl.map(c=>`<button class="chip ${S.kc===c?'on':''}" data-k="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`;
+    list=S.kc?inC.filter(t=>clsOf(t).includes(S.kc)):[]}
+  $('#tlist').innerHTML=list.length?list.map(t=>{const f=freeCount(t);return `<button class="tcard" data-t="${esc(t.id)}" ${f?'':'disabled'}>${tHead(t,[catOf(t)==='bidang'?t.unit:CATL[catOf(t)],t.kelas,modesOf(t)==='online'?'Online saja':modesOf(t)==='offline'?'Tatap muka saja':''].filter(Boolean).join(' · '))}<span class="free ${f?'':'none'}">${f?f+' jam kosong':'Penuh'}</span></button>`}).join('')
+    :(S.cat!=='bidang'&&!S.kc?'<p class="hint">Pilih kelas anak untuk melihat jadwalnya.</p>':'<p class="empty">Belum ada jadwal untuk pilihan ini.</p>')}
+function renderSlots(){const t=T();if(!t)return go(1);const sl=slotsFor(t);const ds=[...new Set(sl.map(s=>s.date))];
+  $('#pickT').innerHTML=tHead(t,[catOf(t)==='bidang'?t.unit:CATL[catOf(t)],t.kelas,modesOf(t)==='online'?'Online saja':modesOf(t)==='offline'?'Tatap muka saja':t.room].filter(Boolean).join(' · '))+'<button class="link" data-go="1">Ganti</button>';
+  const fr=d=>sl.filter(s=>s.date===d&&!S.taken.has(key(t.id,d,s.time))).length;
+  if(!ds.includes(S.date))S.date=ds.find(d=>fr(d))||ds[0]||'';
+  $('#dates').innerHTML=ds.map(d=>`<button class="chip ${d===S.date?'on':''}" data-d="${esc(d)}">${esc(fmtShort(d))}<small>${fr(d)} kosong</small></button>`).join('');
+  const day=sl.filter(s=>s.date===S.date);
+  $('#slots').innerHTML=day.length?day.map(s=>{const tk=S.taken.has(key(t.id,s.date,s.time));return `<button class="slot ${S.time===s.time?'on':''}" data-h="${esc(s.time)}" ${tk?'disabled':''}>${esc(s.time)}<small>${tk?'Terisi':'s.d. '+esc(s.end)}</small></button>`}).join(''):'<p class="empty">Belum ada jam untuk hari ini.</p>';
+  $('#toData').disabled=!S.time||S.taken.has(key(t.id,S.date,S.time))}
+const selSlot=()=>{const t=T();return t&&slotsFor(t).find(s=>s.date===S.date&&s.time===S.time)};
+function renderForm(){const t=T(),s=selSlot();if(!t||!s)return go(2);
+  const P=S.prof;if(P){[['#pName','parentName'],['#pEmail','email'],['#sName','studentName']].forEach(([id,k])=>{if(!$(id).value)$(id).value=P[k]||''});if(P.mode&&modesOf(t)==='both'){const r=$(`input[name=mode][value="${P.mode}"]`);if(r)r.checked=true}}
+  $('#savedNote').hidden=!P;if(P)$('#savedWho').textContent=P.parentName+' · '+P.studentName+(P.studentClass?' ('+P.studentClass+')':'');
+  $('#pickS').innerHTML=tHead(t,fmtDate(s.date)+' · '+s.time+'–'+s.end+' WIB')+'<button class="link" data-go="2">Ubah</button>';
+  const md=modesOf(t);$$('input[name=mode]').forEach(r=>{const off=(md==='online'&&r.value!=='Online')||(md==='offline'&&r.value!=='Tatap muka');r.disabled=off;r.closest('label').querySelector('.mnote').textContent=off?'Tidak tersedia untuk guru ini':'';if(md!=='both')r.checked=!off});
+  $('#modeHint').hidden=md==='both';$('#modeHint').textContent=md==='online'?t.name+' hanya menerima PTI secara online. Link video call akan dikirim guru lewat email.':t.name+' hanya menerima PTI tatap muka di sekolah.';
+  const cl=clsOf(t).length?clsOf(t):ALLC,cur=cl.length===1?cl[0]:[$('#sClass').value,childClass(),S.kc].find(c=>c&&cl.includes(c))||'';$('#sClass').innerHTML='<option value="">Silakan pilih</option>'+cl.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}
+function nextLinks(b){const cc=b.studentClass,done=new Set([b.teacherId]);const out=[];
+  ['kelas','tasmi'].forEach(c=>{const ts=S.teachers.filter(t=>catOf(t)===c&&clsOf(t).includes(cc)&&!done.has(t.id)&&freeCount(t));if(ts.length)out.push(`<button class="chip" data-next="${c}|${ts.length===1?esc(ts[0].id):''}">${c==='kelas'?'Guru kelas':'Tasmi'} ${esc(cc)}</button>`)});
+  if(S.teachers.some(t=>catOf(t)==='bidang'&&!done.has(t.id)))out.push(`<button class="chip" data-next="bidang|">Guru bidang studi</button>`);
+  return out.length?`<div class="note" style="white-space:normal"><b>Mau daftar lagi untuk ${esc(b.studentName)}?</b> Data Anda sudah tersimpan, tinggal pilih jam.<div class="row" style="margin-top:8px">${out.join('')}</div></div>`:''}
+function renderDone(){const b=S.last;if(!b)return go(1);
+  $('#doneBox').innerHTML=`<div class="done-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3a2b00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2>Jadwal Anda sudah tercatat</h2><p class="sub">Konfirmasi dikirim ke ${esc(b.email)}. Simpan kode ini untuk cek atau membatalkan jadwal.</p>
+  <div class="code">${esc(b.code)}</div>${detail(b)}
+  ${S.settings.info?`<p class="note">${esc(S.settings.info)}</p>`:''}
+  ${nextLinks(b)}<div class="row"><button class="btn" id="cpCode">Salin kode</button><a class="btn ghost" href="${esc(gcal(b))}" target="_blank" rel="noopener">Tambah ke Google Calendar</a><button class="btn ghost" id="again">Daftar guru lain / anak lain</button></div>`}
+
+$('#cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;renderTeachers()}};
+$('#lvl2').onclick=e=>{const u=e.target.closest('[data-u]'),k=e.target.closest('[data-k]');if(u){S.unit=u.dataset.u;renderTeachers()}if(k){S.kc=k.dataset.k;renderTeachers()}};
+$('#tlist').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(S.tid!==b.dataset.t){S.tid=b.dataset.t;S.date='';S.time=''}go(2);loadPublic().then(()=>S.step===2&&renderSlots()).catch(()=>{})};
+$('#dates').onclick=e=>{const b=e.target.closest('[data-d]');if(b){S.date=b.dataset.d;S.time='';renderSlots()}};
+$('#slots').onclick=e=>{const b=e.target.closest('[data-h]');if(b&&!b.disabled){S.time=b.dataset.h;renderSlots()}};
+$('#toData').onclick=()=>go(3);
+$('#v-booking').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(+g.dataset.go)}
+  if(e.target.id==='again'){S.tid='';S.time='';S.date='';go(1)}
+  const nx=e.target.closest('[data-next]');if(nx){const[c,id]=nx.dataset.next.split('|');S.cat=c;S.kc=childClass();S.time='';S.date='';if(id){S.tid=id;go(2)}else go(1)}
+  if(e.target.id==='otherChild'){$('#sName').value='';$('#sClass').value='';$('#sName').focus()}
+  if(e.target.id==='forget'){saveProf(null);['#pName','#pEmail','#sName','#sClass'].forEach(x=>$(x).value='');$('#savedNote').hidden=true;$('#pName').focus()}
+  if(e.target.id==='cpCode')copy(S.last.code,'Kode disalin')});
+$('#fData').onsubmit=async e=>{e.preventDefault();const t=T(),s=selSlot();if(!t||!s)return go(2);
+  const p={teacherId:t.id,date:s.date,time:s.time,parentName:$('#pName').value,email:$('#pEmail').value.trim(),studentName:$('#sName').value,studentClass:$('#sClass').value,mode:($('input[name=mode]:checked')||{}).value,topic:$('#pTopic').value};
+  if(!p.parentName.trim())return toast('Isi nama orang tua/wali dulu',1),$('#pName').focus();
+  if(!okEmail(p.email))return toast('Email belum benar',1),$('#pEmail').focus();
+  if(!p.studentName.trim())return toast('Isi nama anak dulu',1),$('#sName').focus();
+  if(!p.studentClass)return toast('Pilih kelas anak dulu',1),$('#sClass').focus();
+  const btn=$('#send');busy(btn,1,'Mengirim…');
+  try{S.last=await api('createBooking',p);saveProf({parentName:S.last.parentName,email:S.last.email,studentName:S.last.studentName,studentClass:S.last.studentClass,mode:p.mode});$('#pTopic').value='';S.time='';await loadPublic().catch(()=>{});go(4)}
+  catch(err){toast(err.message,1);if(/diambil|tidak tersedia/i.test(err.message)){S.time='';await loadPublic().catch(()=>{});go(2)}}
+  finally{busy(btn,0)}};
+const C={pick:false,date:'',time:''};
+function contactHtml(){const c=S.settings.contact;return c?`<p class="hint">Butuh bantuan? Hubungi admin: <b>${esc(c)}</b></p>`:''}
+function renderCek(){const b=S.cek;if(!b){$('#cekRes').innerHTML='';return}const on=b.status==='Aktif';
+  let act='';
+  if(on&&b.reqDate)act=`<div class="note" style="white-space:normal"><b>Permintaan pindah jadwal menunggu persetujuan admin</b><br>Ke: ${esc(fmtDate(b.reqDate))}, ${esc(b.reqTime)}–${esc(b.reqEnd)} WIB${b.reqNote?`<br><span class="muted">Alasan: ${esc(b.reqNote)}</span>`:''}<br><small class="muted">Jadwal di atas masih berlaku sampai admin menyetujui. Hasilnya dikirim ke email Anda.</small><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="rqx">Batalkan permintaan</button></div></div>${contactHtml()}`;
+  else if(on&&C.pick)act=reqPicker(b);
+  else if(on)act=`<div class="row"><a class="btn ghost" href="${esc(gcal(b))}" target="_blank" rel="noopener">Tambah ke Google Calendar</a><button class="btn" id="rq">Ajukan pindah jadwal</button><button class="btn danger" id="cxl">Batalkan jadwal ini</button></div>${contactHtml()}`;
+  else act='<p class="sub">Jadwal ini sudah dibatalkan. Silakan daftar ulang di menu Pilih jadwal jika perlu.</p>';
+  $('#cekRes').innerHTML=`<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="row between"><span class="code" style="font-size:26px">${esc(b.code)}</span><span class="badge ${on?'':'x'}">${esc(b.status)}</span></div>${detail(b)}${act}`}
+function reqPicker(b){const t=S.teachers.find(x=>x.id===b.teacherId);
+  if(!t)return `<p class="warn">Jadwal guru ini sedang tidak dibuka online. Silakan hubungi admin untuk pindah jadwal.</p>${contactHtml()}<div class="row"><button class="btn ghost" id="rqb">Kembali</button></div>`;
+  const sl=slotsFor(t),ds=[...new Set(sl.map(x=>x.date))],busyK=k=>S.taken.has(k);
+  const fr=d=>sl.filter(x=>x.date===d&&!busyK(key(t.id,d,x.time))).length;if(!ds.includes(C.date))C.date=ds.find(fr)||ds[0]||'';
+  const day=sl.filter(x=>x.date===C.date);
+  return `<div class="card" style="background:var(--soft);border:0"><h3>Ajukan pindah jadwal</h3><p class="sub">Pilih jam baru dengan ${esc(t.name)}. Jam ini akan ditahan untuk Anda, dan <b>admin yang memutuskan</b>. Jadwal lama tetap berlaku sampai disetujui.</p>
+  <div class="row">${ds.map(d=>`<button class="chip ${d===C.date?'on':''}" data-rd2="${esc(d)}">${esc(fmtShort(d))}<small>${fr(d)} kosong</small></button>`).join('')}</div>
+  <div class="slots">${day.map(x=>{const cur=x.date===b.date&&x.time===b.time,tk=!cur&&busyK(key(t.id,x.date,x.time));return `<button class="slot ${C.time===x.time?'on':''}" data-rh="${esc(x.time)}" ${tk||cur?'disabled':''}>${esc(x.time)}<small>${cur?'Jadwal Anda':tk?'Terisi':'s.d. '+esc(x.end)}</small></button>`}).join('')}</div>
+  <label class="f" style="margin-top:14px"><span>Alasan pindah</span><textarea id="rqn" placeholder="Contoh: ada acara kantor di jam tersebut"></textarea></label>
+  <div class="actions"><button class="btn ghost" id="rqb">Batal</button><button class="btn" id="rqs" ${C.time?'':'disabled'}>Kirim permintaan ke admin</button></div></div>${contactHtml()}`}
+$('#fCek').onsubmit=async e=>{e.preventDefault();const btn=$('#fCek button');busy(btn,1,'Mencari…');C.pick=false;C.time='';
+  try{S.cek=await api('findBooking',$('#cCode').value,$('#cEmail').value);renderCek()}catch(err){S.cek=null;renderCek();toast(err.message,1)}finally{busy(btn,0)}};
+$('#cekRes').onclick=async e=>{const id=e.target.id,em=$('#cEmail').value;
+  if(id==='cxl'){if(!await ask('Batalkan jadwal PTI '+S.cek.time+' dengan '+S.cek.teacherName+'? Jam ini akan dibuka lagi untuk orang tua lain.','Ya, batalkan'))return;
+    busy(e.target,1);try{S.cek=await api('cancelBooking',S.cek.code,em);renderCek();toast('Jadwal dibatalkan');loadPublic().catch(()=>{})}catch(err){toast(err.message,1);busy(e.target,0)}}
+  if(id==='rq'){busy(e.target,1,'Memuat jadwal…');try{await loadPublic()}catch(x){}C.pick=true;C.date=S.cek.date;C.time='';renderCek()}
+  if(id==='rqb'){C.pick=false;renderCek()}
+  const d=e.target.closest('[data-rd2]');if(d){C.date=d.dataset.rd2;C.time='';const n=$('#rqn').value;renderCek();$('#rqn').value=n}
+  const h=e.target.closest('[data-rh]');if(h&&!h.disabled){C.time=h.dataset.rh;const n=$('#rqn').value;renderCek();$('#rqn').value=n}
+  if(id==='rqs'){busy(e.target,1,'Mengirim…');try{S.cek=await api('requestReschedule',S.cek.code,em,C.date,C.time,$('#rqn').value);C.pick=false;renderCek();toast('Permintaan terkirim ke admin');loadPublic().catch(()=>{})}
+    catch(err){toast(err.message,1);busy(e.target,0);if(/diambil/.test(err.message)){await loadPublic().catch(()=>{});C.time='';renderCek()}}}
+  if(id==='rqx'){if(!await ask('Batalkan permintaan pindah jadwal? Jadwal lama tetap berlaku.','Ya'))return;try{S.cek=await api('cancelRequest',S.cek.code,em);renderCek();toast('Permintaan dibatalkan');loadPublic().catch(()=>{})}catch(err){toast(err.message,1)}}};
+const QS=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams('')}})();
+if(!(typeof SRV_VIEW==='string'&&SRV_VIEW==='cek')&&QS.get('view')==='cek'){window.SRV_VIEW='cek';window.SRV_CODE=(QS.get('code')||'').toUpperCase().replace(/[^A-Z0-9-]/g,'')}
+let viewFromLink=typeof SRV_VIEW==='string'&&SRV_VIEW==='cek';
+function routeParent(){if(viewFromLink){viewFromLink=false;if(/^PTI-/.test(SRV_CODE||''))$('#cCode').value=SRV_CODE;if(S.prof&&S.prof.email)$('#cEmail').value=S.prof.email;try{history.replaceState(null,'','#cek')}catch(x){}}
+  const v=location.hash==='#cek'||(typeof SRV_VIEW==='string'&&SRV_VIEW==='cek'&&!location.hash)?'cek':'booking';$('#v-booking').hidden=v!=='booking';$('#v-cek').hidden=v!=='cek';$$('#P nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
+$$('#P nav a').forEach(a=>a.onclick=e=>{e.preventDefault();location.hash=a.dataset.v});
+
+/* =================================================================
+   HALAMAN ADMIN
+   ================================================================= */
+const A={tok:'',D:null,tab:'b',tedit:null,bedit:null,F:{t:'',d:'',st:'Aktif',q:''},list:[]};
+async function call(fn,...a){try{return await api(fn,A.tok,...a)}catch(err){if(/SESI_HABIS/.test(err.message))logout(true);throw err}}
+async function loadAdmin(){A.D=await call('adminData');$('#login').hidden=true;$('#dash').hidden=false;$('#aMe').hidden=false;$('#aMeEmail').textContent=A.D.me;
+  $('#aTitle').textContent='Admin · '+(A.D.settings.title||'PTI');$('#aSub').textContent=A.D.settings.subtitle||'';renderAdmin()}
+function logout(expired){if(A.tok&&!expired)api('adminLogout',A.tok).catch(()=>{});A.tok='';A.D=null;try{sessionStorage.removeItem('ptiTok')}catch(x){}
+  $('#dash').hidden=true;$('#aMe').hidden=true;$('#login').hidden=false;$('#lPass').value='';if(expired)toast('Sesi admin berakhir. Silakan masuk lagi.',1)}
+$('#fLogin').onsubmit=async e=>{e.preventDefault();const btn=$('#fLogin button');busy(btn,1,'Memeriksa…');
+  try{const r=await api('adminLogin',$('#lEmail').value,$('#lPass').value);A.tok=r.token;try{sessionStorage.setItem('ptiTok',r.token)}catch(x){}await loadAdmin()}catch(err){toast(err.message,1)}finally{busy(btn,0)}};
+$('#logout').onclick=()=>logout(false);
+async function reload(){await loadAdmin()}
+
+function renderAdmin(){$$('#atabs [data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===A.tab));['b','g','x','s','u'].forEach(k=>$('#a-'+k).hidden=k!==A.tab);
+  const D=A.D;$('#shareBox').innerHTML=D.parentUrl?`<b>Link untuk orang tua</b><code>${esc(D.parentUrl)}</code><button class="btn sm" data-cp="${esc(D.parentUrl)}">Salin link</button>`
+    :`<b>Link untuk orang tua</b><span class="muted" style="flex:1">Muncul di sini setelah aplikasi dipasang sebagai Web App. Di demo, buka "Halaman orang tua" di bar kuning.</span>`;
+  ({b:renderAB,g:renderAG,x:renderAX,s:renderAS,u:renderAU})[A.tab]()}
+$('#shareBox').onclick=e=>{const b=e.target.closest('[data-cp]');if(b)copy(b.dataset.cp,'Link disalin — tinggal kirim ke orang tua')};
+$('#atabs').onclick=e=>{const b=e.target.closest('[data-a]');if(b){A.tab=b.dataset.a;A.tedit=null;A.bedit=null;renderAdmin()}};
+
+/* ---- Tab: jadwal & booking ---- */
+const tOpts=sel=>CATS.map(c=>{const ts=A.D.teachers.filter(t=>catOf(t)===c);return ts.length?`<optgroup label="${CATL[c]}">${ts.map(t=>`<option value="${esc(t.id)}" ${t.id===sel?'selected':''}>${esc(t.name)}${c==='bidang'&&t.unit?' · '+esc(t.unit):''}${isOn(t.active)?'':' (tidak aktif)'}</option>`).join('')}</optgroup>`:''}).join('');
+function renderAB(){const box=$('#a-b'),D=A.D,F=A.F;if(A.bedit)return renderBEdit();
+  const tm=Object.fromEntries(D.teachers.map(t=>[t.id,t]));const act=D.bookings.filter(b=>b.status==='Aktif');
+  const allSlots=D.teachers.filter(t=>isOn(t.active)).reduce((n,t)=>n+slotsFor(t).length,0);
+  const dates=[...new Set(D.teachers.flatMap(t=>slotsFor(t).map(s=>s.date)).concat(D.bookings.map(b=>b.date)))].sort();
+  const rq=act.filter(b=>b.reqDate).sort((a,b)=>a.reqAt.localeCompare(b.reqAt));
+  box.innerHTML=`${rq.length?`<div class="card" style="border-color:var(--acc);border-width:2px;margin-bottom:14px"><h3>Permintaan pindah jadwal <span class="badge" style="background:var(--acc);color:var(--accInk)">${rq.length}</span></h3><p class="sub" style="margin-bottom:8px">Jam baru sudah ditahan untuk orang tua ini. Setujui untuk memindahkan, atau tolak (jadwal lama tetap berlaku).</p>
+  <table class="stack"><thead><tr><th>Orang tua / anak</th><th>Guru</th><th>Dari</th><th>Ke</th><th>Alasan</th><th></th></tr></thead><tbody>${rq.map(b=>`<tr><td><b>${esc(b.parentName)}</b><br><span class="muted">${esc(b.studentName)} · ${esc(b.studentClass)}</span><br><small class="muted">${esc(b.email)}</small></td><td>${esc(b.teacherName)}</td><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}</td><td class="t" style="color:var(--brand2)">${esc(fmtShort(b.reqDate))}<br>${esc(b.reqTime)}</td><td>${esc(b.reqNote)}<br><small class="muted">diajukan ${esc(b.reqAt)}</small></td><td class="acts"><button class="btn sm" data-rok="${esc(b.code)}">Setujui</button> <button class="link red" data-rno="${esc(b.code)}">Tolak</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="stats"><div class="stat"><b>${act.length}</b><span>booking aktif</span></div><div class="stat"><b>${allSlots?Math.round(act.length/allSlots*100):0}%</b><span>slot terisi (${act.length}/${allSlots})</span></div><div class="stat"><b>${D.teachers.filter(t=>isOn(t.active)).length}</b><span>guru tampil</span></div><div class="stat"><b>${D.bookings.length-act.length}</b><span>dibatalkan</span></div></div>
+  <div class="card"><div class="filters"><select id="ft" aria-label="Guru"><option value="">Semua guru</option>${tOpts(F.t)}</select>
+  <select id="fd" aria-label="Tanggal"><option value="">Semua tanggal</option>${dates.map(d=>`<option value="${esc(d)}" ${F.d===d?'selected':''}>${esc(fmtShort(d))}</option>`).join('')}</select>
+  <select id="fs" aria-label="Status"><option value="Aktif">Aktif</option><option value="Dibatalkan">Dibatalkan</option><option value="">Semua status</option></select>
+  <input type="text" id="fq" placeholder="Cari nama, email, kode…" aria-label="Cari" value="${esc(F.q)}"></div>
+  <div class="row between" style="margin-bottom:8px"><p class="hint" id="fh" style="margin:0"></p><div class="row"><button class="btn sm" id="badd">Tambah booking</button><button class="btn ghost sm" id="remind">Kirim pengingat</button><button class="btn ghost sm" id="csv">Salin CSV</button><button class="btn ghost sm" id="refresh">Muat ulang</button></div></div>
+  <div id="atbl"></div></div>`;
+  $('#fs').value=F.st;
+  ['ft','fd','fs'].forEach(i=>$('#'+i).onchange=()=>{F[{ft:'t',fd:'d',fs:'st'}[i]]=$('#'+i).value;renderAB()});
+  $('#fq').oninput=()=>{F.q=$('#fq').value;drawTable()};drawTable();
+  function drawTable(){const q=F.q.trim().toLowerCase();
+    const list=D.bookings.filter(b=>(!F.t||b.teacherId===F.t)&&(!F.d||b.date===F.d)&&(!F.st||b.status===F.st)&&(!q||[b.code,b.parentName,b.studentName,b.studentClass,b.email].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)||a.teacherName.localeCompare(b.teacherName));
+    A.list=list;
+    const who=b=>`${b.reqDate&&b.status==='Aktif'?`<span class="badge" style="background:var(--acc);color:var(--accInk)">Minta pindah → ${esc(fmtShort(b.reqDate))} ${esc(b.reqTime)}</span><br>`:''}<b>${esc(b.parentName)}</b><br><span class="muted">${esc(b.studentName)} · ${esc(b.studentClass)}</span>${b.topic?`<br><small class="muted">${esc(b.topic)}</small>`:''}`;
+    const acts=b=>b.status==='Aktif'?`<button class="link" data-be="${esc(b.code)}">Ubah</button><button class="link red" data-cx="${esc(b.code)}">Batalkan</button>`:'';
+    if(F.t&&F.d&&!q){const t=tm[F.t];const sl=t?slotsFor(t).filter(s=>s.date===F.d):[];const bm={};D.bookings.filter(b=>b.teacherId===F.t&&b.date===F.d&&b.status==='Aktif').forEach(b=>bm[b.time]=b);const hold={};D.bookings.filter(b=>b.status==='Aktif'&&b.teacherId===F.t&&b.reqDate===F.d).forEach(b=>hold[b.reqTime]=b);
+      $('#fh').textContent='Lembar jadwal '+(t?t.name:'')+' · '+fmtDate(F.d)+', termasuk jam kosong.';
+      $('#atbl').innerHTML=sl.length?`<table class="stack"><thead><tr><th>Jam</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th></th></tr></thead><tbody>${sl.map(s=>{const b=bm[s.time];return b?`<tr><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td class="acts">${acts(b)}</td></tr>`:(hold[s.time]?`<tr class="emp"><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>Ditahan untuk permintaan pindah ${esc(hold[s.time].parentName)} (${esc(hold[s.time].code)})</td><td></td><td></td><td></td><td></td></tr>`:`<tr class="emp"><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>Kosong</td><td></td><td></td><td></td><td class="acts"><button class="link" data-fill="${esc(s.time)}">Isi jam ini</button></td></tr>`)}).join('')}</tbody></table>`:'<p class="empty">Guru ini tidak punya jam pada tanggal tersebut.</p>';return}
+    $('#fh').textContent=list.length+' booking'+(F.t&&F.d?'':'. Pilih satu guru dan satu tanggal untuk melihat lembar jadwal lengkap dengan jam kosong.');
+    $('#atbl').innerHTML=list.length?`<table class="stack"><thead><tr><th>Waktu</th><th>Guru</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th>Status</th><th></th></tr></thead><tbody>${list.map(b=>`<tr><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}–${esc(b.end)}</td><td>${esc(b.teacherName)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td><span class="badge ${b.status==='Aktif'?'':'x'}">${esc(b.status)}</span></td><td class="acts">${acts(b)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada booking yang cocok.</p>'}}
+$('#a-b').addEventListener('click',async e=>{const id=e.target.id,D=A.D;
+  if(id==='refresh'){busy(e.target,1,'Memuat…');try{await reload()}catch(err){toast(err.message,1);busy(e.target,0)}return}
+  if(id==='csv'){const cols=['code','date','time','end','teacherName','parentName','studentName','studentClass','email','mode','topic','status','createdAt','updatedAt'];
+    copy([cols.join(',')].concat(A.list.map(b=>cols.map(c=>'"'+String(b[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n'),'CSV disalin, tempel ke Excel/Sheets');return}
+  if(id==='remind'){const L=A.list.filter(b=>b.status==='Aktif');if(!L.length)return toast('Tidak ada booking aktif di daftar ini',1);
+    if(!await ask(`Kirim email pengingat ke ${L.length} orang tua di daftar yang sedang tampil?`,'Kirim'))return;
+    busy(e.target,1,'Mengirim…');try{const n=await call('adminSendReminder',L.map(b=>b.code));toast(n+' email pengingat terkirim'+(LIVE?'':' (demo: tidak benar-benar dikirim)'))}catch(err){toast(err.message,1)}finally{busy(e.target,0)}return}
+  if(id==='badd'){A.bedit={code:'',teacherId:A.F.t||'',date:A.F.d||'',time:'',parentName:'',email:'',studentName:'',studentClass:'',mode:'Tatap muka',topic:''};return renderAB()}
+  const rok=e.target.closest('[data-rok]'),rno=e.target.closest('[data-rno]');
+  if(rok||rno){const b=D.bookings.find(x=>x.code===(rok||rno).dataset[rok?'rok':'rno']);
+    const r=await ask(rok?`Setujui pindah ${b.parentName} (${b.teacherName}) ke ${fmtDate(b.reqDate)} ${b.reqTime}?`:`Tolak permintaan pindah ${b.parentName}? Jadwal lama (${fmtShort(b.date)} ${b.time}) tetap berlaku.`,rok?'Setujui':'Tolak',rok?'Kirim email jadwal baru ke orang tua':'Kirim email pemberitahuan ke orang tua');if(!r)return;
+    try{await call('adminResolveRequest',b.code,!!rok,'',r.notify);toast(rok?'Jadwal dipindah':'Permintaan ditolak');await reload()}catch(err){toast(err.message,1)}return}
+  const fill=e.target.closest('[data-fill]');if(fill){A.bedit={code:'',teacherId:A.F.t,date:A.F.d,time:fill.dataset.fill,parentName:'',email:'',studentName:'',studentClass:'',mode:'Tatap muka',topic:''};return renderAB()}
+  const be=e.target.closest('[data-be]');if(be){A.bedit={...D.bookings.find(b=>b.code===be.dataset.be)};return renderAB()}
+  const cx=e.target.closest('[data-cx]');if(cx){const b=D.bookings.find(x=>x.code===cx.dataset.cx);
+    const r=await ask(`Batalkan booking ${b.code} (${b.parentName}, ${b.teacherName} ${b.time})?`,'Ya, batalkan','Kirim email pembatalan ke orang tua');if(!r)return;
+    try{await call('adminCancelBooking',b.code,r.notify);toast('Booking dibatalkan');await reload()}catch(err){toast(err.message,1)}}});
+
+/* ---- Form tambah/ubah booking oleh admin ---- */
+function readBEdit(){const b=A.bedit;Object.assign(b,{teacherId:$('#bt').value,date:$('#bd').value,time:$('#bh').value,parentName:$('#bp').value,email:$('#bm').value,studentName:$('#bs').value,studentClass:$('#bc').value,mode:$('#bmo').value,topic:$('#bto').value})}
+function renderBEdit(){const b=A.bedit,D=A.D;const t=D.teachers.find(x=>x.id===b.teacherId);
+  const sl=t?slotsFor(t):[];const ds=[...new Set(sl.map(s=>s.date))];if(t&&!ds.includes(b.date))b.date=ds[0]||'';
+  const used=new Set();D.bookings.filter(x=>x.status==='Aktif'&&x.code!==b.code&&x.teacherId===b.teacherId).forEach(x=>{if(x.date===b.date)used.add(x.time);if(x.reqDate===b.date)used.add(x.reqTime)});
+  const day=sl.filter(s=>s.date===b.date);if(b.time&&!day.some(s=>s.time===b.time))b.time='';
+  const cl=t&&clsOf(t).length?clsOf(t):ALLC;
+  $('#a-b').innerHTML=`<div class="card" style="max-width:820px"><h2>${b.code?'Ubah booking '+esc(b.code):'Tambah booking'}</h2><p class="sub">${b.code?'Ganti data, pindah jam, atau pindah guru.':'Untuk orang tua yang mendaftar lewat telepon atau langsung ke sekolah.'}</p>
+  <div class="grid2"><label class="f"><span>Guru <i>*</i></span><select id="bt"><option value="">Pilih guru</option>${tOpts(b.teacherId)}</select></label>
+  <label class="f"><span>Tanggal <i>*</i></span><select id="bd">${ds.map(d=>`<option value="${esc(d)}" ${d===b.date?'selected':''}>${esc(fmtDate(d))}</option>`).join('')||'<option value="">Pilih guru dulu</option>'}</select></label>
+  <label class="f"><span>Jam <i>*</i></span><select id="bh"><option value="">Pilih jam</option>${day.map(s=>`<option value="${esc(s.time)}" ${s.time===b.time?'selected':''} ${used.has(s.time)?'disabled':''}>${esc(s.time)}–${esc(s.end)}${used.has(s.time)?' (terisi)':''}</option>`).join('')}</select></label>
+  <label class="f"><span>Mode</span><select id="bmo"><option ${b.mode!=='Online'?'selected':''} ${t&&modesOf(t)==='online'?'disabled':''}>Tatap muka</option><option ${b.mode==='Online'||(t&&modesOf(t)==='online')?'selected':''} ${t&&modesOf(t)==='offline'?'disabled':''}>Online</option></select>${t&&modesOf(t)!=='both'?`<span class="hint">${esc(t.name)}: ${esc(MODEL[modesOf(t)])}</span>`:''}</label>
+  <label class="f"><span>Nama orang tua <i>*</i></span><input type="text" id="bp" value="${esc(b.parentName)}"></label>
+  <label class="f"><span>Email orang tua <i>*</i></span><input type="email" id="bm" value="${esc(b.email)}"></label>
+  <label class="f"><span>Nama anak <i>*</i></span><input type="text" id="bs" value="${esc(b.studentName)}"></label>
+  <label class="f"><span>Kelas <i>*</i></span><select id="bc"><option value="">Pilih kelas</option>${cl.concat(b.studentClass&&!cl.includes(b.studentClass)?[b.studentClass]:[]).map(c=>`<option ${c===b.studentClass?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div>
+  <label class="f"><span>Topik</span><textarea id="bto">${esc(b.topic)}</textarea></label>
+  <label class="check"><input type="checkbox" id="bn" checked> Kirim email ${b.code?'perubahan jadwal':'konfirmasi'} ke orang tua</label>
+  <div class="actions"><button class="btn ghost" id="bcancel">Batal</button><button class="btn" id="bsave">Simpan booking</button></div></div>`}
+$('#a-b').addEventListener('change',e=>{if(A.bedit&&['bt','bd'].includes(e.target.id)){readBEdit();if(e.target.id==='bt'){A.bedit.date='';A.bedit.time=''}else A.bedit.time='';renderBEdit()}});
+$('#a-b').addEventListener('click',async e=>{if(!A.bedit)return;
+  if(e.target.id==='bcancel'){A.bedit=null;renderAB()}
+  if(e.target.id==='bsave'){readBEdit();const b=A.bedit;if(!b.teacherId||!b.date||!b.time)return toast('Pilih guru, tanggal, dan jam',1);
+    if(!b.parentName.trim()||!b.studentName.trim())return toast('Nama orang tua dan anak wajib diisi',1);if(!okEmail(b.email))return toast('Email orang tua belum benar',1);if(!b.studentClass)return toast('Pilih kelas anak',1);
+    busy(e.target,1,'Menyimpan…');try{const r=await call('adminSaveBooking',b,$('#bn').checked);toast('Booking '+r.code+' tersimpan');A.bedit=null;A.F.t=r.teacherId;A.F.d=r.date;await reload()}catch(err){toast(err.message,1);busy(e.target,0)}}});
+
+/* ---- Tab: guru ---- */
+function renderAG(){const box=$('#a-g'),D=A.D;
+  if(A.tedit){const t=A.tedit;const ds=String(t.dates||'').split(',').filter(Boolean).sort();const per=slotsFor({...t,dates:'2000-01-01'}).length;
+    box.innerHTML=`<div class="card" style="max-width:880px"><h2>${t.id?'Ubah guru':'Tambah guru'}</h2><p class="sub">Atur siapa gurunya dan kapan jam pertemuannya dibuka.</p>
+    <div class="grid2"><label class="f"><span>Jenis</span><select id="gc">${CATS.map(c=>`<option value="${c}" ${catOf(t)===c?'selected':''}>${CATL[c]}</option>`).join('')}</select></label>
+    <label class="f"><span>Nama guru <i>*</i></span><input type="text" id="gn" value="${esc(t.name)}" placeholder="Bu / Pak / Ms … atau Kelas Macakal"></label>
+    <label class="f"><span>Bidang studi <small class="muted">(khusus guru bidang studi)</small></span><input type="text" id="gu" list="ulist" value="${esc(t.unit)}" placeholder="Sport, Music, English…"><datalist id="ulist">${[...new Set(D.teachers.map(x=>x.unit).filter(Boolean))].map(u=>`<option value="${esc(u)}">`).join('')}</datalist></label>
+    <label class="f"><span>Keterangan level</span><input type="text" id="gk" value="${esc(t.kelas)}" placeholder="Level 1–3"></label>
+    <label class="f"><span>Ruang atau link</span><input type="text" id="gr" value="${esc(t.room)}" placeholder="Ruang guru / lapangan"></label></div>
+    <div class="f"><span>Kelas yang diajar</span><div class="pills" id="gcl">${ALLC.map(c=>`<label><input type="checkbox" value="${esc(c)}" ${clsOf(t).includes(c)?'checked':''}> ${esc(c)}</label>`).join('')}</div><span class="hint">Kosongkan semua jika guru terbuka untuk semua kelas.</span></div>
+    <label class="f"><span>Email guru</span><input type="email" id="ge" value="${esc(t.email)}" placeholder="Opsional: guru dapat email setiap ada booking baru"></label>
+    <div class="f"><span>Tanggal PTI</span><div class="row"><input type="date" id="gdi" style="max-width:220px"><button class="btn ghost sm" id="gda">Tambah tanggal</button></div><div class="pills">${ds.map(d=>`<span>${esc(fmtShort(d))}<button data-rd="${esc(d)}" aria-label="Hapus tanggal">×</button></span>`).join('')||'<span style="padding-right:12px">Belum ada tanggal</span>'}</div></div>
+    <div class="grid2"><label class="f"><span>Jam mulai</span><input type="time" id="gs" value="${esc(t.start)}"></label><label class="f"><span>Jam selesai</span><input type="time" id="gend" value="${esc(t.end)}"></label>
+    <label class="f"><span>Durasi per sesi (menit)</span><input type="number" id="gdu" min="5" step="5" value="${esc(t.duration)}"></label><label class="f"><span>Jeda antar sesi (menit)</span><input type="number" id="gg" min="0" step="5" value="${esc(t.gap)}"></label>
+    <label class="f"><span>Istirahat mulai</span><input type="time" id="gbs" value="${esc(t.breakStart)}"></label><label class="f"><span>Istirahat selesai</span><input type="time" id="gbe" value="${esc(t.breakEnd)}"></label></div>
+    <label class="f" style="max-width:380px"><span>Mode pertemuan</span><select id="gmo">${Object.keys(MODEL).map(k=>`<option value="${k}" ${modesOf(t)===k?'selected':''}>${MODEL[k]}</option>`).join('')}</select><span class="hint">Jika "Hanya online", pilihan tatap muka otomatis mati di halaman orang tua.</span></label>
+    <label class="check"><input type="checkbox" id="ga" ${isOn(t.active)?'checked':''}> Aktif (tampil di halaman orang tua)</label>
+    <p class="note" id="gprev">${per} sesi per hari × ${ds.length} hari = <b>${per*ds.length} slot</b></p>
+    <div class="actions"><button class="btn ghost" id="gcancel">Batal</button><button class="btn" id="gsave">Simpan guru</button></div></div>`;return}
+  const units=[...new Set(D.teachers.filter(t=>catOf(t)==='bidang').map(t=>t.unit).filter(Boolean))].sort();
+  const tgt=[['all','Semua guru'],...CATS.map(c=>['cat:'+c,'Semua '+CATL[c].toLowerCase()]),...units.map(u=>['unit:'+u,'Bidang studi: '+u])];
+  const gc=A.gcat||'all';const shown=D.teachers.filter(t=>gc==='all'||catOf(t)===gc).sort((a,b)=>CATS.indexOf(catOf(a))-CATS.indexOf(catOf(b))||((ALLC.indexOf(clsOf(a)[0])+1)||0)-((ALLC.indexOf(clsOf(b)[0])+1)||0)||a.name.localeCompare(b.name));
+  const sum=c=>{const ts=D.teachers.filter(t=>catOf(t)===c);return ts.filter(t=>isOn(t.active)).length+'/'+ts.length};
+  box.innerHTML=`<div class="card"><h3>Atur banyak guru sekaligus</h3><p class="sub" style="margin-bottom:12px">Pilih semua guru, satu jenis guru, atau satu bidang studi. Contoh: "Semua guru bidang studi" lalu Hanya online.</p>
+  <div class="bulk"><select id="btg" aria-label="Berlaku untuk">${tgt.map(x=>`<option value="${esc(x[0])}" ${A.btg===x[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select>
+  <select id="bact" aria-label="Ubah menjadi"><optgroup label="Mode pertemuan">${Object.keys(MODEL).map(k=>`<option value="modes|${k}">${MODEL[k]}</option>`).join('')}</optgroup><optgroup label="Tampil di halaman orang tua"><option value="active|true">Aktif (tampil)</option><option value="active|false">Tidak aktif (disembunyikan)</option></optgroup></select>
+  <button class="btn" id="bapply">Terapkan</button></div></div>
+  <div class="card"><div class="row between" style="margin-bottom:12px"><div><h2>Guru &amp; jadwal</h2><p class="sub" style="margin:0">Aktif = tampil di halaman orang tua. ${CATS.map(c=>CATL[c]+' '+sum(c)+' aktif').join(' · ')}</p></div><button class="btn" id="gadd">Tambah guru</button></div>
+  <div class="tabs" style="margin-bottom:10px">${[['all','Semua'],...CATS.map(c=>[c,CATL[c]])].map(x=>`<button class="chip ${gc===x[0]?'on':''}" data-gcat="${x[0]}">${x[1]}</button>`).join('')}</div>
+  ${shown.length?`<table class="stack"><thead><tr><th>Aktif</th><th>Guru</th><th>Kelas / level</th><th>Mode</th><th>Jadwal</th><th>Terisi</th><th></th></tr></thead><tbody>${shown.map(t=>{const sl=slotsFor(t);const n=D.bookings.filter(b=>b.teacherId===t.id&&b.status==='Aktif').length;
+    return `<tr><td><label class="sw"><input type="checkbox" data-act="${esc(t.id)}" ${isOn(t.active)?'checked':''} aria-label="Aktifkan ${esc(t.name)}"><span>${isOn(t.active)?'Aktif':'Tidak aktif'}</span></label></td><td><b>${esc(t.name)}</b><br><small class="muted">${esc(catOf(t)==='bidang'?t.unit:CATL[catOf(t)])}</small></td><td>${esc(t.kelas)}<br><small class="muted">${clsOf(t).length===1?esc(clsOf(t)[0]):(clsOf(t).length||'Semua')+' kelas'}</small></td><td><span class="badge ${modesOf(t)==='both'?'':'x'}" style="${modesOf(t)==='online'?'background:#fff3cd;color:#7a5200':''}">${esc(MODEL[modesOf(t)])}</span></td><td><small>${esc(String(t.dates||'').split(',').filter(Boolean).sort().map(fmtShort).join(', '))}</small><br><span class="t" style="font-weight:700">${esc(t.start)}–${esc(t.end)}</span> <small class="muted">· ${esc(t.duration)} mnt</small></td><td class="t">${n}/${sl.length}</td><td class="acts"><button class="link" data-ge="${esc(t.id)}">Ubah</button><button class="link red" data-gx="${esc(t.id)}">Hapus</button></td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Belum ada guru di kategori ini.</p>'}</div>`}
+function readTEdit(){Object.assign(A.tedit,{cat:$('#gc').value,name:$('#gn').value.trim(),unit:$('#gu').value.trim(),kelas:$('#gk').value.trim(),room:$('#gr').value.trim(),email:$('#ge').value.trim(),start:$('#gs').value||'08:00',end:$('#gend').value||'16:00',duration:String(Math.max(5,+$('#gdu').value||15)),gap:String(Math.max(0,+$('#gg').value||0)),breakStart:$('#gbs').value,breakEnd:$('#gbe').value,classes:$$('#gcl input:checked').map(x=>x.value).join('|'),modes:$('#gmo').value,active:$('#ga').checked?'true':'false'})}
+$('#a-g').addEventListener('click',async e=>{const id=e.target.id;
+  if(id==='gadd'){A.tedit={id:'',cat:A.gcat&&A.gcat!=='all'?A.gcat:'bidang',name:'',unit:'',kelas:'',classes:'',room:'',email:'',dates:'',start:'08:00',end:'16:00',duration:'15',gap:'0',breakStart:'11:30',breakEnd:'12:30',active:'true',modes:'both'};renderAG()}
+  const ge=e.target.closest('[data-ge]');if(ge){A.tedit={...A.D.teachers.find(t=>t.id===ge.dataset.ge)};renderAG()}
+  if(id==='gcancel'){A.tedit=null;renderAG()}
+  if(id==='bapply'){const g=$('#btg').value,[f,v]=$('#bact').value.split('|');A.btg=g;const lbl=$('#btg').selectedOptions[0].textContent,vl=$('#bact').selectedOptions[0].textContent;
+    if(!await ask(`${lbl} → ${vl}?`,'Terapkan'))return;busy(e.target,1,'Menerapkan…');try{const n=await call('adminBulk',g,f,v);toast(n+' guru diubah');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}}
+  const gcb=e.target.closest('[data-gcat]');if(gcb){A.gcat=gcb.dataset.gcat;renderAG()}
+  if(id==='gda'){const v=$('#gdi').value;if(!v)return toast('Pilih tanggal dulu',1);readTEdit();const ds=new Set(String(A.tedit.dates||'').split(',').filter(Boolean));ds.add(v);A.tedit.dates=[...ds].sort().join(',');renderAG()}
+  const rd=e.target.closest('[data-rd]');if(rd){readTEdit();A.tedit.dates=String(A.tedit.dates).split(',').filter(d=>d&&d!==rd.dataset.rd).join(',');renderAG()}
+  if(id==='gsave'){readTEdit();const t=A.tedit;if(!t.name)return toast('Nama guru wajib diisi',1);if(toMin(t.end)<=toMin(t.start))return toast('Jam selesai harus setelah jam mulai',1);
+    if((t.breakStart||t.breakEnd)&&!(t.breakStart&&t.breakEnd&&toMin(t.breakEnd)>toMin(t.breakStart)))return toast('Jam istirahat belum benar',1);
+    busy(e.target,1,'Menyimpan…');try{await call('adminSaveTeacher',t);A.tedit=null;toast('Guru tersimpan');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}}
+  const gx=e.target.closest('[data-gx]');if(gx){const t=A.D.teachers.find(x=>x.id===gx.dataset.gx);if(!await ask('Hapus '+t.name+' dari daftar guru?','Ya, hapus'))return;
+    try{await call('adminDeleteTeacher',t.id);toast('Guru dihapus');await reload()}catch(err){toast(err.message,1)}}});
+$('#a-g').addEventListener('change',async e=>{const c=e.target.closest('[data-act]');if(!c)return;const on=c.checked;c.disabled=true;
+  try{await call('adminBulk','ids:'+c.dataset.act,'active',on?'true':'false');const t=A.D.teachers.find(x=>x.id===c.dataset.act);t.active=on?'true':'false';toast(t.name+(on?' aktif, tampil di halaman orang tua':' tidak aktif, disembunyikan'));renderAG()}
+  catch(err){c.checked=!on;c.disabled=false;toast(err.message,1)}});
+$('#a-g').addEventListener('input',e=>{if(!A.tedit||!['gs','gend','gdu','gg','gbs','gbe'].includes(e.target.id))return;readTEdit();const ds=String(A.tedit.dates||'').split(',').filter(Boolean).length;const per=slotsFor({...A.tedit,dates:'2000-01-01'}).length;$('#gprev').innerHTML=`${per} sesi per hari × ${ds} hari = <b>${per*ds} slot</b>`});
+
+/* ---- Tab: ekspor & arsip ---- */
+const X={t:'',d:'',st:'Aktif',empty:true,res:null,arc:null};
+function renderAX(){const D=A.D;const dates=[...new Set(D.teachers.flatMap(t=>slotsFor(t).map(s=>s.date)).concat(D.bookings.map(b=>b.date)))].sort();
+  const n=D.bookings.filter(b=>(!X.t||b.teacherId===X.t)&&(!X.d||b.date===X.d)&&(!X.st||b.status===X.st)).length;
+  $('#a-x').innerHTML=`<div class="card"><h2>Ekspor &amp; arsip</h2><p class="sub">Buat rekap untuk dicetak atau disimpan sebagai arsip. File dibuat di Google Drive (folder <b>Arsip PTI</b>) dan bisa diunduh sebagai Excel, Word, PowerPoint, atau PDF.</p>
+  <div class="filters"><select id="xt" aria-label="Guru"><option value="">Semua guru</option>${tOpts(X.t)}</select>
+  <select id="xd" aria-label="Tanggal"><option value="">Semua tanggal</option>${dates.map(d=>`<option value="${esc(d)}" ${X.d===d?'selected':''}>${esc(fmtShort(d))}</option>`).join('')}</select>
+  <select id="xs" aria-label="Status"><option value="Aktif">Booking aktif</option><option value="Dibatalkan">Yang dibatalkan</option><option value="">Semua status</option></select>
+  <label class="check" style="margin:0"><input type="checkbox" id="xe" ${X.empty?'checked':''}> Sertakan jam kosong</label></div>
+  <p class="hint" style="margin:0 0 10px"><b>${n}</b> booking akan masuk rekap.</p>
+  <div class="xopts">
+   <button class="xopt" data-x="sheet"><span class="xic" style="background:#188038">XLS</span><b>Spreadsheet</b><span>Tab "Semua booking" + satu tab per guru, dengan kolom Hadir dan Catatan.</span><em>Google Sheets · Excel · PDF</em></button>
+   <button class="xopt" data-x="doc"><span class="xic" style="background:#1a73e8">DOC</span><b>Dokumen</b><span>Ringkasan, lalu lembar jadwal per guru (satu halaman per guru, A4 mendatar), siap print.</span><em>Google Docs · Word · PDF</em></button>
+   <button class="xopt" data-x="slides"><span class="xic" style="background:#e37400">PPT</span><b>Presentasi</b><span>Cover, lalu satu slide per guru per hari (10 jam per slide). Hanya jam yang terisi.</span><em>Google Slides · PowerPoint · PDF</em></button>
+  </div><div id="xres" style="margin-top:14px"></div></div>
+  <div class="card"><div class="row between"><h3 style="margin:0">Arsip sebelumnya</h3><span id="xfold"></span></div><div id="xarc" class="load">Memuat arsip…</div></div>`;
+  $('#xs').value=X.st;
+  $('#xt').onchange=()=>{X.t=$('#xt').value;renderAX()};$('#xd').onchange=()=>{X.d=$('#xd').value;renderAX()};$('#xs').onchange=()=>{X.st=$('#xs').value;renderAX()};$('#xe').onchange=()=>X.empty=$('#xe').checked;
+  if(X.res)showRes(X.res);loadArc()}
+const dlLinks=f=>`<a href="${esc(f.url)}" target="_blank" rel="noopener">Buka ${esc(f.type)}</a>`+f.dl.map(d=>`<a href="${esc(d[1])}" target="_blank" rel="noopener">Unduh ${esc(d[0])}</a>`).join('');
+function showRes(f){$('#xres').innerHTML=f.demo?`<p class="note">Di mode demo file tidak dibuat. Setelah aplikasi dipasang, tombol ini membuat file di Google Drive (folder "Arsip PTI") lengkap dengan tombol unduh Excel/Word/PowerPoint/PDF.</p>`
+  :`<div class="note" style="white-space:normal"><b>${esc(f.name)}</b><div class="dl" style="margin-top:6px">${dlLinks(f)}</div></div>`}
+async function loadArc(){try{const r=await call('adminListExports');X.arc=r;
+  $('#xfold').innerHTML=r.folderUrl?`<a class="link" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">Buka folder di Drive</a>`:'';
+  $('#xarc').className='';$('#xarc').innerHTML=r.files.length?`<table class="stack"><thead><tr><th>Dibuat</th><th>Jenis</th><th>Nama file</th><th>Unduh</th></tr></thead><tbody>${r.files.map(f=>`<tr><td class="t">${esc(f.created)}</td><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td class="dl">${dlLinks(f)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada file arsip.</p>'}
+  catch(err){$('#xarc').className='warn';$('#xarc').textContent='Gagal memuat arsip: '+err.message}}
+$('#a-x').addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(!b)return;
+  const all=$$('#a-x .xopt');all.forEach(x=>x.disabled=true);const em=b.querySelector('em'),old=em.textContent;em.textContent='Membuat file… bisa 10–60 detik';
+  try{X.res=await call('adminExport',b.dataset.x,{t:X.t,d:X.d,st:X.st,empty:X.empty});showRes(X.res);if(!X.res.demo){toast('File dibuat di Google Drive');loadArc()}}
+  catch(err){toast(err.message,1)}finally{all.forEach(x=>x.disabled=false);em.textContent=old}});
+
+/* ---- Tab: pengaturan ---- */
+function renderAS(){const s=A.D.settings;$('#a-s').innerHTML=`<div class="card" style="max-width:820px"><h2>Pengaturan</h2><p class="sub">Teks yang tampil untuk orang tua, dan buka/tutup pendaftaran.</p>
+  <label class="check" style="font-weight:600"><input type="checkbox" id="so" ${isOn(s.open)?'checked':''}> Pendaftaran dibuka untuk orang tua</label>
+  <label class="f"><span>Judul</span><input type="text" id="st" value="${esc(s.title)}"></label>
+  <label class="f"><span>Subjudul</span><input type="text" id="ss" value="${esc(s.subtitle)}" placeholder="SD Binekas · Semester 1 TA 2026/2027"></label>
+  <label class="f"><span>Alamat halaman (link untuk orang tua)</span><input type="text" id="spu" value="${esc(s.publicUrl)}" placeholder="https://….github.io/pti-binekas/"><span class="hint">Dipakai untuk tombol di email dan kotak "Link untuk orang tua". Kosongkan untuk memakai link Apps Script.</span></label>
+  <label class="f"><span>Kontak admin untuk orang tua</span><input type="text" id="sct" value="${esc(s.contact)}" placeholder="Contoh: TU SD Binekas · 0812-xxxx-xxxx (WA) · pti.sdbinekas@gmail.com"><span class="hint">Tampil saat orang tua mengajukan pindah jadwal, dan di email.</span></label>
+  <label class="f"><span>Info untuk orang tua</span><textarea id="si">${esc(s.info)}</textarea><span class="hint">Baris pertama tampil di atas halaman orang tua. Semua baris tampil setelah pendaftaran berhasil dan di email konfirmasi.</span></label>
+  <div class="actions" style="justify-content:flex-end"><button class="btn" id="ssave">Simpan pengaturan</button></div></div>`}
+$('#a-s').addEventListener('click',async e=>{if(e.target.id!=='ssave')return;
+  const s={publicUrl:$('#spu').value.trim(),contact:$('#sct').value.trim(),open:$('#so').checked?'true':'false',title:$('#st').value.trim(),subtitle:$('#ss').value.trim(),info:$('#si').value.trim()};
+  busy(e.target,1,'Menyimpan…');try{await call('adminSaveSettings',s);toast('Pengaturan tersimpan');await reload()}catch(err){toast(err.message,1)}finally{busy(e.target,0)}});
+
+/* ---- Tab: akun admin ---- */
+function renderAU(){const D=A.D;$('#a-u').innerHTML=`<div class="card" style="max-width:820px"><h2>Akun admin</h2><p class="sub">Siapa saja yang bisa masuk ke halaman admin.</p>
+  <table class="stack"><thead><tr><th>Email</th><th></th></tr></thead><tbody>${D.admins.map(e=>`<tr><td><b>${esc(e)}</b>${e===D.me?' <span class="badge">Anda</span>':''}</td><td class="acts">${e===D.me?'':`<button class="link red" data-ux="${esc(e)}">Hapus</button>`}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card" style="max-width:820px"><h3>Tambah admin</h3><div class="grid2"><label class="f"><span>Email</span><input type="email" id="ue" placeholder="guru@contoh.com"></label><label class="f"><span>Password</span><input type="password" id="up" placeholder="Minimal 8 karakter" autocomplete="new-password"></label></div>
+  <button class="btn" id="uadd">Tambah admin</button><p class="hint">Jika email sudah terdaftar, password-nya akan diganti.</p></div>
+  <div class="card" style="max-width:820px"><h3>Ganti password saya</h3><label class="f" style="max-width:380px"><span>Password baru</span><input type="password" id="unp" placeholder="Minimal 8 karakter" autocomplete="new-password"></label><button class="btn" id="upw">Ganti password</button></div>`}
+$('#a-u').addEventListener('click',async e=>{const id=e.target.id;
+  if(id==='uadd'||id==='upw'){const em=id==='uadd'?$('#ue').value.trim():A.D.me,pw=id==='uadd'?$('#up').value:$('#unp').value;
+    if(!okEmail(em))return toast('Email belum benar',1);if(pw.length<8)return toast('Password minimal 8 karakter',1);
+    busy(e.target,1,'Menyimpan…');try{await call('adminSaveAdmin',em,pw);toast(id==='uadd'?'Admin '+em+' tersimpan':'Password diganti');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}}
+  const ux=e.target.closest('[data-ux]');if(ux){if(!await ask('Hapus akses admin untuk '+ux.dataset.ux+'?','Ya, hapus'))return;try{await call('adminDeleteAdmin',ux.dataset.ux);toast('Admin dihapus');await reload()}catch(err){toast(err.message,1)}}});
+
+/* =================================================================
+   START
+   ================================================================= */
+let parentStarted=false;S.prof=loadProf();
+function start(){const pg=PAGE();$('#P').hidden=pg!=='parent';$('#A').hidden=pg!=='admin';
+  $('#dmP').classList.toggle('on',pg==='parent');$('#dmA').classList.toggle('on',pg==='admin');
+  if(pg==='parent'){routeParent();if(!parentStarted){parentStarted=true;loadPublic().then(()=>go(1)).catch(err=>{$('#tlist').innerHTML='<p class="warn"></p>';$('#tlist .warn').textContent='Gagal memuat jadwal: '+err.message;$$('#v-booking .pane')[0].hidden=false})}
+    else loadPublic().then(()=>go(S.step===4?4:1)).catch(()=>{})}
+  else{document.title='Admin PTI';if(!A.tok){try{const t=sessionStorage.getItem('ptiTok');if(t){A.tok=t;loadAdmin().catch(()=>{})}}catch(x){}}}}
+window.addEventListener('hashchange',start);
+if(!LIVE){$('#demo').hidden=false;$('#resetDemo').onclick=async()=>{if(!await ask('Kembalikan data demo ke awal?','Reset'))return;Mock.resetDemo();S.tid='';S.time='';S.date='';logout(true);await loadPublic();go(1);toast('Data demo direset')}}
+start();
+}
+</script>
+</body>
+</html>
