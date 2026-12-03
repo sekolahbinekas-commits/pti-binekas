@@ -12,7 +12,8 @@
  * Akun admin (email + hash password) disimpan di Script Properties, bukan di Sheet.
  */
 
-const SH = { T: 'Guru', B: 'Booking', S: 'Pengaturan' };
+const SH = { T: 'Guru', B: 'Booking', S: 'Pengaturan', W: 'Tunggu' };
+const W_COLS = ['id', 'teacherId', 'teacherName', 'studentClass', 'parentName', 'studentName', 'email', 'createdAt', 'status']; // daftar tunggu: status Menunggu / Diberi tahu
 // unit = bidang studi, kelas = keterangan level, classes = kelas yang diajar (dipisah "|")
 const T_COLS = ['id', 'name', 'unit', 'kelas', 'room', 'email', 'dates', 'start', 'end', 'duration', 'gap', 'active', 'classes', 'breakStart', 'breakEnd', 'modes', 'cat'];
 // cat: 'kelas' = guru kelas, 'bidang' = guru bidang studi, 'tasmi' = tasmi
@@ -22,7 +23,7 @@ const MODES = ['both', 'online', 'offline'];
 const B_COLS = ['code', 'teacherId', 'teacherName', 'room', 'date', 'time', 'end', 'parentName', 'studentName',
   'studentClass', 'email', 'mode', 'topic', 'status', 'createdAt', 'updatedAt',
   'reqDate', 'reqTime', 'reqEnd', 'reqNote', 'reqAt',
-  'ppi', 'pair', 'munTime', 'munName']; // ppi = siswa PPI; pair = kode booking induk (baris munaqosyah); munTime/munName = bagian munaqosyah di akhir sesi homeroom. req* = permintaan pindah jadwal dari orang tua (menunggu admin)
+  'ppi', 'pair', 'munTime', 'munName', 'attend']; // attend = kehadiran: '' / Hadir / Tidak hadir. ppi = siswa PPI; pair = kode booking induk (baris munaqosyah); munTime/munName = bagian munaqosyah di akhir sesi homeroom. req* = permintaan pindah jadwal dari orang tua (menunggu admin)
 const DEFAULT_SETTINGS = {
   title: 'Pendaftaran PTI',
   subtitle: 'SD Binekas · Semester 1 TA 2026/2027',
@@ -55,7 +56,7 @@ function doGet(e) {
 const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'cancelBooking', 'requestReschedule', 'cancelRequest',
   'adminLogin', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
   'adminCancelBooking', 'adminResolveRequest', 'adminSendReminder', 'adminSaveSettings', 'adminSaveAdmin', 'adminDeleteAdmin',
-  'adminExport', 'adminListExports', 'adminNewProject'];
+  'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary'];
 
 function doPost(e) {
   let out;
@@ -157,6 +158,7 @@ function cancelBooking(code, email) {
     return b;
   });
   mailSchool_(res, getSettings_(), 'batal');
+  notifyWaitlist_(res.teacherId);
   return res;
 }
 
@@ -255,7 +257,7 @@ function adminData(token) {
   const url = appUrl_();
   return {
     me: me, admins: Object.keys(getAdmins_()).sort(), parentUrl: url, adminUrl: adminLink_(),
-    settings: getSettings_(), teachers: rows_(SH.T, T_COLS), bookings: rows_(SH.B, B_COLS)
+    settings: getSettings_(), teachers: rows_(SH.T, T_COLS), bookings: rows_(SH.B, B_COLS), waitlist: rows_(SH.W, W_COLS)
   };
 }
 
@@ -359,6 +361,7 @@ function adminCancelBooking(token, code, notify) {
     return x;
   });
   if (notify) mailParent_(b, getSettings_(), 'batal');
+  notifyWaitlist_(b.teacherId);
   return true;
 }
 
@@ -381,6 +384,7 @@ function adminResolveRequest(token, code, approve, note, notify) {
     return x;
   });
   if (notify) mailParent_(b, getSettings_(), approve ? 'setuju' : 'tolak', clean_(note, 300));
+  if (approve) notifyWaitlist_(b.teacherId);
   return true;
 }
 
@@ -409,9 +413,11 @@ function adminSaveSettings(token, s) {
 function adminNewProject(token, title, subtitle, deleteTeachers) {
   auth_(token);
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(45000);
   try {
     const nb = clearSheet_(SH.B, B_COLS);
+    clearSheet_(SH.W, W_COLS);
+    PropertiesService.getScriptProperties().deleteProperty('REM');
     const nt = deleteTeachers ? clearSheet_(SH.T, T_COLS) : 0;
     const cur = getSettings_();
     if (title) cur.title = clean_(title, 200);
@@ -436,7 +442,7 @@ function adminSaveAdmin(token, email, password) {
   email = String(email || '').trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Format email admin belum benar.');
   if (String(password || '').length < 8) throw new Error('Password minimal 8 karakter.');
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  const lock = LockService.getScriptLock(); lock.waitLock(45000);
   try {
     const a = getAdmins_();
     a[email] = hashPw_(String(password));
@@ -449,7 +455,7 @@ function adminDeleteAdmin(token, email) {
   const me = auth_(token);
   email = String(email || '').trim().toLowerCase();
   if (email === me) throw new Error('Tidak bisa menghapus akun yang sedang dipakai.');
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  const lock = LockService.getScriptLock(); lock.waitLock(45000);
   try {
     const a = getAdmins_();
     delete a[email];
@@ -712,7 +718,7 @@ function saveBooking_(p, opt) {
     email: email, mode: modeFor_(t, p.mode), topic: clean_(p.topic, 500),
     status: 'Aktif', createdAt: old ? old.createdAt : now_(), updatedAt: old ? now_() : '',
     reqDate: old ? old.reqDate : '', reqTime: old ? old.reqTime : '', reqEnd: old ? old.reqEnd : '', reqNote: old ? old.reqNote : '', reqAt: old ? old.reqAt : '',
-    ppi: ppi ? 'Ya' : '', pair: old ? old.pair : '', munTime: old ? old.munTime : '', munName: old ? old.munName : ''
+    ppi: ppi ? 'Ya' : '', pair: old ? old.pair : '', munTime: old ? old.munTime : '', munName: old ? old.munName : '', attend: old ? old.attend : ''
   };
   if (b.reqDate && b.reqDate === b.date && b.reqTime === b.time) clearReq_(b); // admin sudah memindahkan ke jam yang diminta
   if (old) {
@@ -809,6 +815,7 @@ const MAIL = {
   pengingat: { tag: 'Pengingat', color: '#c98a00', subject: 'Pengingat PTI', title: 'Jangan lupa jadwal PTI Anda', lead: 'Kami mengingatkan jadwal Parent-Teacher Interview Anda.' },
   minta: { tag: 'Menunggu admin', color: '#c98a00', subject: 'Permintaan pindah jadwal PTI', title: 'Permintaan pindah jadwal diterima', lead: 'Permintaan pindah jadwal Anda sedang menunggu persetujuan admin. Sampai disetujui, jadwal lama di bawah ini tetap berlaku.' },
   setuju: { tag: 'Pindah disetujui', color: '#1e9e5a', subject: 'Pindah jadwal PTI disetujui', title: 'Pindah jadwal disetujui', lead: 'Permintaan pindah jadwal Anda disetujui. Berikut jadwal terbaru Anda.' },
+  tunggu: { tag: 'Ada jam kosong', color: '#1e9e5a', subject: 'Ada jam kosong untuk PTI', title: 'Ada jam kosong untuk Anda', lead: 'Ada jadwal yang baru saja dibatalkan, jadi sekarang ada jam kosong.' },
   tolak: { tag: 'Pindah ditolak', color: '#b3261e', subject: 'Pindah jadwal PTI belum dapat diproses', title: 'Permintaan pindah belum dapat disetujui', lead: 'Mohon maaf, permintaan pindah jadwal Anda belum dapat disetujui. Jadwal Anda tetap seperti di bawah ini.' }
 };
 
@@ -840,7 +847,7 @@ function shell_(s, tag, color, title, inner, internal) {
   return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f1f1f7">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f1f7"><tr><td align="center" style="padding:24px 12px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Segoe UI,Helvetica,Arial,sans-serif">' +
-    '<tr><td style="background:#241c80;padding:26px 28px;color:#ffffff">' +
+    '<tr><td style="background:#241c80;padding:26px 28px;color:#ffffff">' + logoHtml_() +
     '<div style="font-size:12px;letter-spacing:.5px;opacity:.85;font-weight:600">' + h_(s.subtitle || 'Sekolah Binekas') + '</div>' +
     '<div style="font-size:22px;font-weight:800;margin-top:4px">' + h_(s.title || 'PTI') + '</div></td></tr>' +
     '<tr><td style="height:5px;background:' + color + '"></td></tr>' +
@@ -983,6 +990,132 @@ function siapkanAlurBaru() {
   console.log('Selesai. Admin sekarang: ' + Object.keys(admins).join(', '));
 }
 
+
+/* ================= Logo, daftar tunggu, kehadiran, ringkasan guru, jadwal otomatis ================= */
+
+/** Logo sekolah di header email. Berkas logo.png harus ada di folder yang sama dengan halaman (GitHub Pages). */
+function logoHtml_() {
+  const u = appUrl_();
+  if (!u || !getSettings_().publicUrl) return '';
+  return '<img src="' + h_(u.replace(/\/?$/, '/') + 'logo.png') + '" alt="Sekolah Dasar Binekas" width="120" style="display:block;width:120px;height:auto;background:#ffffff;border-radius:10px;padding:6px;margin:0 0 14px">';
+}
+
+/** Orang tua mendaftar tunggu untuk guru yang jamnya penuh. */
+function joinWaitlist(p) {
+  p = p || {};
+  const t = rows_(SH.T, T_COLS).find(x => x.id === p.teacherId && isOn_(x.active));
+  if (!t) throw new Error('Guru tidak ditemukan.');
+  const e = clean_(p.email, 120).toLowerCase(), pn = clean_(p.parentName, 80), sn = clean_(p.studentName, 80), sc = clean_(p.studentClass, 60);
+  if (!pn || !sn || !sc) throw new Error('Nama orang tua, nama anak, dan kelas wajib diisi.');
+  if (!/^\S+@\S+\.\S+$/.test(e)) throw new Error('Email belum benar.');
+  if (!teachesC_(t, sc)) throw new Error('Guru ini tidak mengajar kelas ' + sc + '.');
+  return withLock_(() => {
+    const all = rows_(SH.W, W_COLS);
+    if (all.some(w => w.status === 'Menunggu' && w.teacherId === t.id && w.email === e && w.studentName.toLowerCase() === sn.toLowerCase())) return { ok: true, already: true };
+    append_(SH.W, W_COLS, { id: 'W' + Date.now().toString(36).toUpperCase(), teacherId: t.id, teacherName: t.name, studentClass: sc, parentName: pn, studentName: sn, email: e, createdAt: now_(), status: 'Menunggu' });
+    return { ok: true };
+  });
+}
+
+/** Dipanggil setelah ada jam yang kosong lagi: email 2 orang pertama yang menunggu guru tersebut. */
+function notifyWaitlist_(teacherId) {
+  try {
+    const waiting = rows_(SH.W, W_COLS).filter(w => w.teacherId === teacherId && w.status === 'Menunggu');
+    if (!waiting.length) return 0;
+    const s = getSettings_(), url = appUrl_();
+    let n = 0;
+    waiting.slice(0, 2).forEach(w => {
+      const inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 18px">Halo <b>' + h_(w.parentName) + '</b>,<br>Ada jam kosong untuk <b>' + h_(w.teacherName) + '</b> (anak: ' + h_(w.studentName) + ', ' + h_(w.studentClass) + '). Jam yang kosong bisa diambil siapa saja, jadi segera pilih sebelum penuh lagi.</p>' +
+        '<div style="margin:20px 0 10px">' + (url ? btn_(url, 'Pilih jadwal sekarang', true) : '') + '</div>';
+      try {
+        send_({ to: w.email, name: s.title || 'PTI', subject: 'Ada jam kosong untuk ' + w.teacherName + ' — PTI',
+          body: 'Halo ' + w.parentName + ', ada jam kosong untuk ' + w.teacherName + '. Segera pilih jadwal: ' + url, htmlBody: shell_(s, 'Ada jam kosong', '#1e9e5a', 'Ada jam kosong untuk Anda', inner) });
+        w.status = 'Diberi tahu'; update_(SH.W, W_COLS, w); n++;
+      } catch (err) { console.warn('Email tunggu gagal: ' + err); }
+    });
+    return n;
+  } catch (err) { console.warn('notifyWaitlist_: ' + err); return 0; }
+}
+
+/** Admin menandai kehadiran: '', 'Hadir', atau 'Tidak hadir'. */
+function adminSetAttend(token, code, val) {
+  auth_(token);
+  if (['', 'Hadir', 'Tidak hadir'].indexOf(val) < 0) throw new Error('Nilai kehadiran tidak dikenal.');
+  return withLock_(() => {
+    const x = rows_(SH.B, B_COLS).find(r => r.code === code);
+    if (!x) throw new Error('Booking tidak ditemukan.');
+    x.attend = val; update_(SH.B, B_COLS, x);
+    return true;
+  });
+}
+
+/** Ringkasan jadwal sehari untuk tiap guru (hanya guru yang punya email). */
+function sendTeacherSummary_(date) {
+  const s = getSettings_(), all = rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif' && b.date === date);
+  let n = 0;
+  rows_(SH.T, T_COLS).forEach(t => {
+    if (!t.email) return;
+    const mine = all.filter(b => b.teacherId === t.id).sort((a, b) => a.time.localeCompare(b.time));
+    if (!mine.length) return;
+    const rows = mine.map(b => '<tr><td style="padding:8px 6px;border-bottom:1px solid #ecebf5;font-weight:700;white-space:nowrap">' + h_(b.time + '–' + b.end) + '</td>' +
+      '<td style="padding:8px 6px;border-bottom:1px solid #ecebf5">' + h_(b.studentName) + ' <span style="color:#6b6e85">(' + h_(b.studentClass) + ')</span><br><span style="color:#6b6e85;font-size:13px">' + h_(b.parentName) + ' · ' + h_(b.mode) + (b.topic ? ' · ' + h_(b.topic) : '') + '</span></td></tr>').join('');
+    const inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 14px">Halo <b>' + h_(t.name) + '</b>, berikut jadwal PTI Anda pada <b>' + h_(tgl_(date)) + '</b>: ' + mine.length + ' sesi.</p>' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px">' + rows + '</table>';
+    try {
+      send_({ to: t.email, name: s.title || 'PTI', subject: 'Jadwal PTI Anda ' + tgl_(date) + ' (' + mine.length + ' sesi)',
+        body: 'Jadwal PTI ' + t.name + ' ' + tgl_(date) + ':\n\n' + mine.map(b => b.time + '–' + b.end + '  ' + b.studentName + ' (' + b.studentClass + ') — ' + b.parentName + ' · ' + b.mode).join('\n'),
+        htmlBody: shell_(s, 'Jadwal besok', '#241c80', 'Jadwal PTI Anda', inner, true) });
+      n++;
+    } catch (err) { console.warn('Ringkasan guru gagal: ' + err); }
+  });
+  return n;
+}
+function adminSendTeacherSummary(token, date) {
+  auth_(token);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Pilih satu tanggal dulu.');
+  return sendTeacherSummary_(date);
+}
+
+function besok_() { return Utilities.formatDate(new Date(Date.now() + 24 * 3600 * 1000), 'Asia/Jakarta', 'yyyy-MM-dd'); }
+
+/** Pengingat otomatis H-1 ke orang tua (sekali per booking). */
+function kirimPengingatOtomatis() {
+  const d = besok_(), props = PropertiesService.getScriptProperties();
+  let sent = {}; try { sent = JSON.parse(props.getProperty('REM') || '{}'); } catch (e) {}
+  const s = getSettings_();
+  let n = 0;
+  rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif' && b.date === d && !b.pair && b.email && !sent[b.code]).forEach(b => {
+    if (mailParent_(b, s, 'pengingat')) { sent[b.code] = d; n++; }
+  });
+  props.setProperty('REM', JSON.stringify(sent));
+  return n;
+}
+
+/** Salinan Sheet ke folder Drive "Cadangan PTI Binekas"; simpan 7 terakhir. */
+function cadanganHarian() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const it = DriveApp.getFoldersByName('Cadangan PTI Binekas');
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder('Cadangan PTI Binekas');
+  DriveApp.getFileById(ss.getId()).makeCopy('Cadangan PTI ' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH.mm'), folder);
+  const files = []; const fi = folder.getFiles();
+  while (fi.hasNext()) files.push(fi.next());
+  files.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(7).forEach(f => f.setTrashed(true));
+}
+
+/** Dijalankan otomatis tiap sore: pengingat H-1, ringkasan guru, cadangan. */
+function jalankanHarian() {
+  try { kirimPengingatOtomatis(); } catch (e) { console.warn('Pengingat: ' + e); }
+  try { sendTeacherSummary_(besok_()); } catch (e) { console.warn('Ringkasan: ' + e); }
+  try { cadanganHarian(); } catch (e) { console.warn('Cadangan: ' + e); }
+}
+
+/** Jalankan SEKALI dari editor: memasang jadwal otomatis harian pukul 16.00 WIB. Aman dijalankan ulang. */
+function pasangJadwalOtomatis() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'jalankanHarian').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('jalankanHarian').timeBased().everyDays(1).atHour(16).inTimezone('Asia/Jakarta').create();
+  console.log('Terpasang: pengingat H-1, ringkasan guru, dan cadangan tiap hari sekitar pukul 16.00 WIB.');
+}
+
 /* ================= Akun admin ================= */
 
 function getAdmins_() {
@@ -1046,7 +1179,7 @@ function getSettings_() {
 }
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(45000);
   try { return fn(); } finally { lock.releaseLock(); }
 }
 

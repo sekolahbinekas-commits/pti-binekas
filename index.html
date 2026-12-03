@@ -69,7 +69,7 @@ label.f,div.f{display:block;margin-bottom:14px}.f>span{display:block;font-weight
 @media(max-width:700px){.bulk{grid-template-columns:minmax(0,1fr)}}
 .tcard{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:14px 16px;cursor:pointer;min-height:72px}
 .tcard:hover:not(:disabled){border-color:var(--brand2);background:var(--soft)}
-.tcard:disabled{opacity:.55;cursor:not-allowed}
+.tcard:disabled{opacity:.55;cursor:not-allowed}.tcard.full{cursor:default;flex-wrap:wrap}.tcard.full:hover{background:var(--paper);border-color:var(--line)}.tcard .wl{border:0;background:none;color:var(--brand2);font-weight:700;font-size:13px;text-decoration:underline;cursor:pointer;padding:6px 0}
 .av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--soft);color:var(--brand2);display:grid;place-items:center;font-weight:800}
 .tinfo{flex:1}.tinfo b{display:block}.tinfo small{color:var(--mute)}
 .free{font-size:13px;font-weight:700;color:var(--brand2);white-space:nowrap}.free.none{color:var(--bad)}
@@ -229,6 +229,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </div>
 
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="card"><p id="dlgMsg" style="margin-top:0;font-weight:600"></p><label class="check" id="dlgChkL" hidden><input type="checkbox" id="dlgChk" checked> <span id="dlgChkT"></span></label><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="dlgNo">Batal</button><button class="btn danger" id="dlgOk">Ya</button></div></div></div>
+<div class="dlg" id="wl" hidden role="dialog" aria-modal="true"><div class="card"><h3 style="margin:0 0 4px">Beri tahu saya jika ada jam kosong</h3><p class="hint" id="wlT" style="margin:0 0 12px"></p>
+<label class="f"><span>Nama orang tua/wali</span><input type="text" id="wlP" autocomplete="name"></label>
+<label class="f"><span>Nama anak</span><input type="text" id="wlS"></label>
+<label class="f"><span>Email</span><input type="email" id="wlE" autocomplete="email" inputmode="email"></label>
+<div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="wlNo">Batal</button><button class="btn" id="wlOk">Daftar tunggu</button></div></div></div>
 <div id="toast" role="status"></div>
 
 <script>var SRV_PAGE='<?= page ?>',SRV_VIEW='<?= view ?>',SRV_CODE='<?= code ?>';if(SRV_PAGE.charAt(0)==='<')SRV_PAGE=SRV_VIEW=SRV_CODE='';</script>
@@ -324,7 +329,7 @@ const Mock=(()=>{
     cancelBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return cp(b)},
     adminLogin(e,p){e=String(e||'').trim().toLowerCase();if(db.admins[e]!==p)throw new Error('Email atau password salah.');const t=Math.random().toString(36).slice(2)+Date.now();db.tokens[t]=e;save();return{token:t,email:e}},
     adminLogout(t){delete db.tokens[t];save();return true},
-    adminData(t){const me=auth(t);return cp({me,admins:Object.keys(db.admins).sort(),parentUrl:'',adminUrl:'',settings:db.settings,teachers:db.teachers,bookings:db.bookings})},
+    adminData(t){const me=auth(t);return cp({me,admins:Object.keys(db.admins).sort(),parentUrl:'',adminUrl:'',settings:db.settings,teachers:db.teachers,bookings:db.bookings,waitlist:db.waitlist||[]})},
     adminSaveTeacher(tk,t){auth(tk);if(!String(t.name||'').trim())throw new Error('Nama guru wajib diisi.');
       if(!t.id){t.id='G'+Date.now().toString(36).toUpperCase();db.teachers.push(t)}else{const i=db.teachers.findIndex(x=>x.id===t.id);if(i<0)throw new Error('Guru tidak ditemukan.');db.teachers[i]=t}
       db.bookings.forEach(b=>{if(b.teacherId===t.id){b.teacherName=t.name;b.room=t.room}});save();return true},
@@ -332,7 +337,10 @@ const Mock=(()=>{
     adminSaveBooking(tk,b){auth(tk);return saveB(b,true)},
     adminCancelBooking(tk,c){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return true},
     adminSendReminder(tk,codes){auth(tk);return db.bookings.filter(b=>codes.includes(b.code)&&b.status==='Aktif').length},
-    adminNewProject(tk,t,s,dt){auth(tk);const nb=db.bookings.length,nt=dt?db.teachers.length:0;db.bookings=[];if(dt)db.teachers=[];if(t)db.settings.title=t;if(s!=null)db.settings.subtitle=s;save();return{bookings:nb,teachers:nt}},
+    joinWaitlist(p){db.waitlist=db.waitlist||[];if(!okEmail(p.email)||!p.parentName||!p.studentName)throw new Error('Lengkapi data.');if(db.waitlist.some(w=>w.status==='Menunggu'&&w.teacherId===p.teacherId&&w.email===p.email&&w.studentName===p.studentName))return{ok:true,already:true};db.waitlist.push({id:'W'+Date.now(),teacherId:p.teacherId,studentClass:p.studentClass,parentName:p.parentName,studentName:p.studentName,email:p.email,createdAt:now(),status:'Menunggu'});save();return{ok:true}},
+    adminSetAttend(tk,c,v){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.attend=v;save();return true},
+    adminSendTeacherSummary(tk,d){auth(tk);return db.teachers.filter(t=>t.email&&db.bookings.some(b=>b.status==='Aktif'&&b.date===d&&b.teacherId===t.id)).length},
+    adminNewProject(tk,t,s,dt){auth(tk);db.waitlist=[];const nb=db.bookings.length,nt=dt?db.teachers.length:0;db.bookings=[];if(dt)db.teachers=[];if(t)db.settings.title=t;if(s!=null)db.settings.subtitle=s;save();return{bookings:nb,teachers:nt}},
     adminSaveSettings(tk,s){auth(tk);db.settings={...db.settings,...s};save();return true},
     adminSaveAdmin(tk,e,p){auth(tk);e=String(e||'').trim().toLowerCase();if(!okEmail(e))throw new Error('Format email admin belum benar.');if(String(p||'').length<8)throw new Error('Password minimal 8 karakter.');db.admins[e]=p;save();return true},
     adminDeleteAdmin(tk,e){const me=auth(tk);if(e===me)throw new Error('Tidak bisa menghapus akun yang sedang dipakai.');delete db.admins[e];save();return true},
@@ -405,7 +413,7 @@ function renderTeachers(){
     list=inC.filter(t=>!S.unit||t.unit===S.unit)}else $('#lvl2').innerHTML='';
   const dd=dayFor(S.teachers,S.cat,S.kc);
   const ex=t=>[catOf(t)==='bidang'?t.unit:'Sesi 30 menit',modesOf(t)==='online'?'Online saja':modesOf(t)==='offline'?'Tatap muka saja':''].filter(Boolean).join(' · ');
-  $('#tlist').innerHTML=(dd?`<p class="hint" style="margin:0 0 8px">Jadwal kelas ${esc(S.kc)}: <b>${esc(fmtDate(dd))}</b>${levelsOn(S.teachers,S.cat,dd)?' (Level '+levelsOn(S.teachers,S.cat,dd)+')':''}</p>`:'')+(list.length?list.map(t=>{const f=freeCount(t);return `<button class="tcard" data-t="${esc(t.id)}" ${f?'':'disabled'}>${tHead(t,ex(t))}<span class="free ${f?'':'none'}">${f?f+' jam kosong':'Penuh'}</span></button>`}).join(''):'<p class="empty">Belum ada jadwal untuk pilihan ini.</p>')}
+  $('#tlist').innerHTML=(dd?`<p class="hint" style="margin:0 0 8px">Jadwal kelas ${esc(S.kc)}: <b>${esc(fmtDate(dd))}</b>${levelsOn(S.teachers,S.cat,dd)?' (Level '+levelsOn(S.teachers,S.cat,dd)+')':''}</p>`:'')+(list.length?list.map(t=>{const f=freeCount(t);return f?`<button class="tcard" data-t="${esc(t.id)}">${tHead(t,ex(t))}<span class="free">${f} jam kosong</span></button>`:`<div class="tcard full">${tHead(t,ex(t))}<span class="free none">Penuh</span><button class="wl" data-w="${esc(t.id)}">Beri tahu saya jika ada yang batal</button></div>`}).join(''):'<p class="empty">Belum ada jadwal untuk pilihan ini.</p>')}
 function renderSlots(){const t=T();if(!t)return go(1);const sl=pSlots(t);const ds=[...new Set(sl.map(s=>s.date))];
   $('#pickT').innerHTML=tHead(t,[catOf(t)==='bidang'?t.unit:'Homeroom '+S.kc+' + Munaqosyah',catOf(t)==='kelas'?'30 menit: 20 homeroom + 10 munaqosyah':'',modesOf(t)==='online'?'Online saja':modesOf(t)==='offline'?'Tatap muka saja':t.room].filter(Boolean).join(' · '))+'<button class="link" data-go="1">Ganti</button>';
   const fr=d=>sl.filter(s=>s.date===d&&!isBusy(t.id,d,s.time,s.end)).length;
@@ -436,7 +444,7 @@ function renderDone(){const b=S.last;if(!b)return go(1);
 $('#cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;renderTeachers()}};
 $('#lvl2').onclick=e=>{const u=e.target.closest('[data-u]');if(u){S.unit=u.dataset.u;renderTeachers()}};
 $('#kidBox').onclick=e=>{const k=e.target.closest('[data-k]');if(k){S.kc=k.dataset.k;S.cat='';S.unit='';S.tid='';S.time='';renderTeachers()}};
-$('#tlist').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(S.tid!==b.dataset.t){S.tid=b.dataset.t;S.date='';S.time=''}go(2);loadPublic().then(()=>S.step===2&&renderSlots()).catch(()=>{})};
+$('#tlist').onclick=e=>{const w=e.target.closest('[data-w]');if(w)return openWait(w.dataset.w);const b=e.target.closest('[data-t]');if(!b)return;if(S.tid!==b.dataset.t){S.tid=b.dataset.t;S.date='';S.time=''}go(2);loadPublic().then(()=>S.step===2&&renderSlots()).catch(()=>{})};
 $('#dates').onclick=e=>{const b=e.target.closest('[data-d]');if(b){S.date=b.dataset.d;S.time='';renderSlots()}};
 $('#slots').onclick=e=>{const b=e.target.closest('[data-h]');if(b&&!b.disabled){S.time=b.dataset.h;renderSlots()}};
 $('#toData').onclick=()=>go(3);
@@ -490,6 +498,13 @@ $('#cekRes').onclick=async e=>{const id=e.target.id,em=$('#cEmail').value;
 const QS=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams('')}})();
 if(!(typeof SRV_VIEW==='string'&&SRV_VIEW==='cek')&&QS.get('view')==='cek'){window.SRV_VIEW='cek';window.SRV_CODE=(QS.get('code')||'').toUpperCase().replace(/[^A-Z0-9-]/g,'')}
 let viewFromLink=typeof SRV_VIEW==='string'&&SRV_VIEW==='cek';
+function openWait(tid){const t=S.teachers.find(x=>x.id===tid);if(!t)return;const P=S.prof||{};
+  $('#wlT').textContent=`${t.name} · kelas ${S.kc}. Kami kirim email kalau ada orang tua yang membatalkan, jadi Anda bisa langsung mengambil jamnya.`;
+  $('#wlP').value=P.parentName||'';$('#wlS').value=P.studentName||'';$('#wlE').value=P.email||'';$('#wl').hidden=false;$('#wlP').focus();
+  const close=()=>{$('#wl').hidden=true;$('#wlOk').onclick=$('#wlNo').onclick=null};$('#wlNo').onclick=close;
+  $('#wlOk').onclick=async()=>{const p={teacherId:tid,studentClass:S.kc,parentName:$('#wlP').value.trim(),studentName:$('#wlS').value.trim(),email:$('#wlE').value.trim()};
+    if(!p.parentName||!p.studentName||!okEmail(p.email))return toast('Lengkapi nama dan email yang benar',1);
+    busy($('#wlOk'),1,'Mendaftar…');try{const r=await api('joinWaitlist',p);close();toast(r&&r.already?'Anda sudah ada di daftar tunggu':'Terdaftar. Kami email jika ada jam kosong')}catch(err){toast(err.message,1)}finally{busy($('#wlOk'),0)}}}
 function routeParent(){if(viewFromLink){viewFromLink=false;if(/^PTI-/.test(SRV_CODE||''))$('#cCode').value=SRV_CODE;if(S.prof&&S.prof.email)$('#cEmail').value=S.prof.email;try{history.replaceState(null,'','#cek')}catch(x){}}
   const v=location.hash==='#cek'||(typeof SRV_VIEW==='string'&&SRV_VIEW==='cek'&&!location.hash)?'cek':'booking';$('#v-booking').hidden=v!=='booking';$('#v-cek').hidden=v!=='cek';$$('#P nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
 $$('#P nav a').forEach(a=>a.onclick=e=>{e.preventDefault();location.hash=a.dataset.v});
@@ -517,6 +532,7 @@ $('#atabs').onclick=e=>{const b=e.target.closest('[data-a]');if(b){A.tab=b.datas
 
 /* ---- Tab: jadwal & booking ---- */
 const tOpts=sel=>CATS.map(c=>{const ts=A.D.teachers.filter(t=>catOf(t)===c);return ts.length?`<optgroup label="${CATL[c]}">${ts.map(t=>`<option value="${esc(t.id)}" ${t.id===sel?'selected':''}>${esc(t.name)}${c==='bidang'&&t.unit?' · '+esc(t.unit):''}${isOn(t.active)?'':' (tidak aktif)'}</option>`).join('')}</optgroup>`:''}).join('');
+const atSel=b=>`<select class="atsel" data-at="${esc(b.code)}" aria-label="Kehadiran" style="margin-top:4px;padding:3px 6px;font-size:12px"><option value="">Belum</option><option ${b.attend==='Hadir'?'selected':''}>Hadir</option><option ${b.attend==='Tidak hadir'?'selected':''}>Tidak hadir</option></select>`;
 function renderAB(){const box=$('#a-b'),D=A.D,F=A.F;if(A.bedit)return renderBEdit();
   const tm=Object.fromEntries(D.teachers.map(t=>[t.id,t]));const act=D.bookings.filter(b=>b.status==='Aktif');
   const allSlots=D.teachers.filter(t=>isOn(t.active)).reduce((n,t)=>n+slotsFor(t).length,0);
@@ -524,12 +540,12 @@ function renderAB(){const box=$('#a-b'),D=A.D,F=A.F;if(A.bedit)return renderBEdi
   const rq=act.filter(b=>b.reqDate).sort((a,b)=>a.reqAt.localeCompare(b.reqAt));
   box.innerHTML=`${rq.length?`<div class="card" style="border-color:var(--acc);border-width:2px;margin-bottom:14px"><h3>Permintaan pindah jadwal <span class="badge" style="background:var(--acc);color:var(--accInk)">${rq.length}</span></h3><p class="sub" style="margin-bottom:8px">Jam baru sudah ditahan untuk orang tua ini. Setujui untuk memindahkan, atau tolak (jadwal lama tetap berlaku).</p>
   <table class="stack"><thead><tr><th>Orang tua / anak</th><th>Guru</th><th>Dari</th><th>Ke</th><th>Alasan</th><th></th></tr></thead><tbody>${rq.map(b=>`<tr><td>${b.ppi==='Ya'?'<span class="badge">PPI</span> ':''}<b>${esc(b.parentName)}</b><br><span class="muted">${esc(b.studentName)} · ${esc(b.studentClass)}</span><br><small class="muted">${esc(b.email)}</small></td><td>${esc(b.teacherName)}</td><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}</td><td class="t" style="color:var(--brand2)">${esc(fmtShort(b.reqDate))}<br>${esc(b.reqTime)}</td><td>${esc(b.reqNote)}<br><small class="muted">diajukan ${esc(b.reqAt)}</small></td><td class="acts"><button class="btn sm" data-rok="${esc(b.code)}">Setujui</button> <button class="link red" data-rno="${esc(b.code)}">Tolak</button></td></tr>`).join('')}</tbody></table></div>`:''}
-  <div class="stats"><div class="stat"><b>${act.length}</b><span>booking aktif</span></div><div class="stat"><b>${allSlots?Math.round(act.length/allSlots*100):0}%</b><span>slot terisi (${act.length}/${allSlots})</span></div><div class="stat"><b>${D.teachers.filter(t=>isOn(t.active)).length}</b><span>guru tampil</span></div><div class="stat"><b>${D.bookings.length-act.length}</b><span>dibatalkan</span></div></div>
+  <div class="stats"><div class="stat"><b>${act.length}</b><span>booking aktif</span></div><div class="stat"><b>${allSlots?Math.round(act.length/allSlots*100):0}%</b><span>slot terisi (${act.length}/${allSlots})</span></div><div class="stat"><b>${D.teachers.filter(t=>isOn(t.active)).length}</b><span>guru tampil</span></div><div class="stat"><b>${D.bookings.length-act.length}</b><span>dibatalkan</span></div><div class="stat"><b>${act.filter(b=>!b.pair&&b.attend==='Hadir').length}/${act.filter(b=>!b.pair).length}</b><span>hadir (tdk hadir: ${act.filter(b=>!b.pair&&b.attend==='Tidak hadir').length})</span></div><div class="stat"><b>${(D.waitlist||[]).filter(w=>w.status==='Menunggu').length}</b><span>menunggu jam kosong</span></div></div>
   <div class="card"><div class="filters"><select id="ft" aria-label="Guru"><option value="">Semua guru</option>${tOpts(F.t)}</select>
   <select id="fd" aria-label="Tanggal"><option value="">Semua tanggal</option>${dates.map(d=>`<option value="${esc(d)}" ${F.d===d?'selected':''}>${esc(fmtShort(d))}</option>`).join('')}</select>
   <select id="fs" aria-label="Status"><option value="Aktif">Aktif</option><option value="Dibatalkan">Dibatalkan</option><option value="">Semua status</option></select>
   <input type="text" id="fq" placeholder="Cari nama, email, kode…" aria-label="Cari" value="${esc(F.q)}"></div>
-  <div class="row between" style="margin-bottom:8px"><p class="hint" id="fh" style="margin:0"></p><div class="row"><button class="btn sm" id="badd">Tambah booking</button><button class="btn ghost sm" id="remind">Kirim pengingat</button><button class="btn ghost sm" id="csv">Salin CSV</button><button class="btn ghost sm" id="refresh">Muat ulang</button></div></div>
+  <div class="row between" style="margin-bottom:8px"><p class="hint" id="fh" style="margin:0"></p><div class="row"><button class="btn sm" id="badd">Tambah booking</button><button class="btn ghost sm" id="remind">Kirim pengingat</button><button class="btn ghost sm" id="tsum">Ringkasan ke guru</button><button class="btn ghost sm" id="csv">Salin CSV</button><button class="btn ghost sm" id="refresh">Muat ulang</button></div></div>
   <div id="atbl"></div></div>`;
   $('#fs').value=F.st;
   ['ft','fd','fs'].forEach(i=>$('#'+i).onchange=()=>{F[{ft:'t',fd:'d',fs:'st'}[i]]=$('#'+i).value;renderAB()});
@@ -543,14 +559,19 @@ function renderAB(){const box=$('#a-b'),D=A.D,F=A.F;if(A.bedit)return renderBEdi
       $('#fh').textContent='Lembar jadwal '+(t?t.name:'')+' · '+fmtDate(F.d)+', termasuk jam kosong.';
       $('#atbl').innerHTML=sl.length?`<table class="stack"><thead><tr><th>Jam</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th></th></tr></thead><tbody>${sl.map(s=>{const b=bm[s.time];return b?`<tr><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td class="acts">${acts(b)}</td></tr>`:(hold[s.time]?`<tr class="emp"><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>Ditahan untuk permintaan pindah ${esc(hold[s.time].parentName)} (${esc(hold[s.time].code)})</td><td></td><td></td><td></td><td></td></tr>`:`<tr class="emp"><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>Kosong</td><td></td><td></td><td></td><td class="acts"><button class="link" data-fill="${esc(s.time)}">Isi jam ini</button></td></tr>`)}).join('')}</tbody></table>`:'<p class="empty">Guru ini tidak punya jam pada tanggal tersebut.</p>';return}
     $('#fh').textContent=list.length+' booking'+(F.t&&F.d?'':'. Pilih satu guru dan satu tanggal untuk melihat lembar jadwal lengkap dengan jam kosong.');
-    $('#atbl').innerHTML=list.length?`<table class="stack"><thead><tr><th>Waktu</th><th>Guru</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th>Status</th><th></th></tr></thead><tbody>${list.map(b=>`<tr><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}–${esc(b.end)}</td><td>${esc(b.teacherName)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td><span class="badge ${b.status==='Aktif'?'':'x'}">${esc(b.status)}</span></td><td class="acts">${acts(b)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada booking yang cocok.</p>'}}
+    $('#atbl').innerHTML=list.length?`<table class="stack"><thead><tr><th>Waktu</th><th>Guru</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th>Status</th><th></th></tr></thead><tbody>${list.map(b=>`<tr><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}–${esc(b.end)}</td><td>${esc(b.teacherName)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td><span class="badge ${b.status==='Aktif'?'':'x'}">${esc(b.status)}</span>${b.status==='Aktif'&&!b.pair?`<br>${atSel(b)}`:''}</td><td class="acts">${acts(b)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada booking yang cocok.</p>'}}
+$('#a-b').addEventListener('change',async e=>{const sel=e.target.closest('[data-at]');if(!sel)return;const b=A.D.bookings.find(x=>x.code===sel.dataset.at);if(!b)return;const v=sel.value==='Belum'?'':sel.value;
+  try{await call('adminSetAttend',b.code,v);b.attend=v;toast('Kehadiran disimpan');renderAB()}catch(err){toast(err.message,1);sel.value=b.attend||''}});
 $('#a-b').addEventListener('click',async e=>{const id=e.target.id,D=A.D;
   if(id==='refresh'){busy(e.target,1,'Memuat…');try{await reload()}catch(err){toast(err.message,1);busy(e.target,0)}return}
-  if(id==='csv'){const cols=['code','date','time','end','teacherName','parentName','studentName','studentClass','email','mode','topic','status','createdAt','updatedAt'];
+  if(id==='csv'){const cols=['code','date','time','end','teacherName','parentName','studentName','studentClass','email','mode','topic','status','attend','createdAt','updatedAt'];
     copy([cols.join(',')].concat(A.list.map(b=>cols.map(c=>'"'+String(b[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n'),'CSV disalin, tempel ke Excel/Sheets');return}
   if(id==='remind'){const L=A.list.filter(b=>b.status==='Aktif');if(!L.length)return toast('Tidak ada booking aktif di daftar ini',1);
     if(!await ask(`Kirim email pengingat ke ${L.length} orang tua di daftar yang sedang tampil?`,'Kirim'))return;
     busy(e.target,1,'Mengirim…');try{const n=await call('adminSendReminder',L.map(b=>b.code));toast(n+' email pengingat terkirim'+(LIVE?'':' (demo: tidak benar-benar dikirim)'))}catch(err){toast(err.message,1)}finally{busy(e.target,0)}return}
+  if(id==='tsum'){const d=A.F.d;if(!d)return toast('Pilih satu tanggal di filter dulu (misalnya hari besok)',1);
+    if(!await ask(`Kirim ringkasan jadwal ${fmtDate(d)} ke setiap guru yang punya email?`,'Kirim'))return;
+    busy(e.target,1,'Mengirim…');try{const n=await call('adminSendTeacherSummary',d);toast(n+' guru dikirimi ringkasan'+(LIVE?'':' (demo: tidak benar-benar dikirim)'))}catch(err){toast(err.message,1)}finally{busy(e.target,0)}return}
   if(id==='badd'){A.bedit={code:'',teacherId:A.F.t||'',date:A.F.d||'',time:'',parentName:'',email:'',studentName:'',studentClass:'',mode:'Tatap muka',topic:''};return renderAB()}
   const rok=e.target.closest('[data-rok]'),rno=e.target.closest('[data-rno]');
   if(rok||rno){const b=D.bookings.find(x=>x.code===(rok||rno).dataset[rok?'rok':'rno']);
