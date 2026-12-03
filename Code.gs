@@ -271,23 +271,30 @@ function adminDeleteTeacher(token, id) {
 /**
  * Ubah banyak guru sekaligus.
  * target: 'all' | 'cat:kelas' | 'cat:bidang' | 'cat:tasmi' | 'unit:<bidang studi>' | 'ids:<id1,id2,...>'
- * field : 'modes' (both/online/offline) atau 'active' ('true'/'false')
+ * field : 'modes' (both/online/offline), 'active' ('true'/'false'), atau 'dates' ('2026-12-21,2026-12-22')
  * Mengembalikan jumlah guru yang berubah.
  */
 function adminBulk(token, target, field, value) {
   auth_(token);
   if (field === 'modes' && MODES.indexOf(value) < 0) throw new Error('Pilihan mode tidak dikenal.');
   if (field === 'active') value = value === 'false' || value === false ? 'false' : 'true';
-  else if (field !== 'modes') throw new Error('Kolom tidak dikenal.');
+  else if (field === 'dates') {
+    value = normDates_(value);
+    if (!value) throw new Error('Pilih minimal satu tanggal.');
+  } else if (field !== 'modes') throw new Error('Kolom tidak dikenal.');
   return withLock_(() => {
     let n = 0;
     rows_(SH.T, T_COLS).forEach(t => {
       if (!matchTarget_(t, target)) return;
-      const cur = field === 'modes' ? (t.modes || 'both') : (isOn_(t.active) ? 'true' : 'false');
+      const cur = field === 'modes' ? (t.modes || 'both') : field === 'dates' ? normDates_(t.dates) : (isOn_(t.active) ? 'true' : 'false');
       if (cur !== value) { t[field] = value; update_(SH.T, T_COLS, t); n++; }
     });
     return n;
   });
+}
+
+function normDates_(v) {
+  return Array.from(new Set(String(v || '').split(',').map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)))).sort().join(',');
 }
 
 function matchTarget_(t, target) {

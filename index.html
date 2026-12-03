@@ -245,6 +245,7 @@ const ALLC=['1 Gumujeng','1 Someah','2 Gentur','2 Rancage','3 Calakan','3 Rancin
 const MODEL={both:'Tatap muka & online',online:'Hanya online',offline:'Hanya tatap muka'};
 const modesOf=t=>MODEL[t.modes]?t.modes:'both';
 const modeFor=(t,w)=>modesOf(t)==='online'?'Online':modesOf(t)==='offline'?'Tatap muka':(w==='Online'?'Online':'Tatap muka');
+const normDates=v=>[...new Set(String(v||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().join(',');
 const CATL={kelas:'Guru kelas',bidang:'Guru bidang studi',tasmi:'Tasmi'};const CATS=['kelas','bidang','tasmi'];
 const catOf=t=>CATL[t.cat]?t.cat:'bidang';
 const clsOf=t=>String(t.classes||'').split('|').map(x=>x.trim()).filter(Boolean);
@@ -274,6 +275,7 @@ const Mock=(()=>{
   const now=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+fromMin(d.getHours()*60+d.getMinutes())};
   const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c;do{c='PTI-'+Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('')}while(db.bookings.some(b=>b.code===c));return c};
   const own=(c,e)=>db.bookings.find(b=>b.code===String(c||'').trim().toUpperCase()&&b.email.toLowerCase()===String(e||'').trim().toLowerCase());
+  const normD=v=>[...new Set(String(v||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().join(',');
   const matchT=(t,g)=>g==='all'||(g.startsWith('cat:')&&catOf(t)===g.slice(4))||(g.startsWith('unit:')&&catOf(t)==='bidang'&&String(t.unit).toLowerCase()===g.slice(5).toLowerCase())||(g.startsWith('ids:')&&g.slice(4).split(',').includes(t.id));
   const occ=ex=>{const o=new Set();db.bookings.forEach(b=>{if(b.status!=='Aktif'||b.code===ex)return;o.add(key(b.teacherId,b.date,b.time));if(b.reqDate)o.add(key(b.teacherId,b.reqDate,b.reqTime))});return o};
   const clr=b=>{b.reqDate=b.reqTime=b.reqEnd=b.reqNote=b.reqAt=''};
@@ -312,7 +314,7 @@ const Mock=(()=>{
     cancelRequest(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');clr(b);save();return cp(b)},
     adminResolveRequest(tk,c,ok){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b||!b.reqDate)throw new Error('Permintaan tidak ditemukan atau sudah diproses.');
       if(ok){if(occ(b.code).has(key(b.teacherId,b.reqDate,b.reqTime)))throw new Error('Jam yang diminta sudah terpakai booking lain.');b.date=b.reqDate;b.time=b.reqTime;b.end=b.reqEnd}b.updatedAt=now();clr(b);save();return true},
-    adminBulk(tk,target,field,value){auth(tk);if(field==='active')value=String(value)==='false'?'false':'true';let n=0;db.teachers.forEach(t=>{if(!matchT(t,target))return;const cur=field==='modes'?modesOf(t):(isOn(t.active)?'true':'false');if(cur!==value){t[field]=value;n++}});save();return n},
+    adminBulk(tk,target,field,value){auth(tk);if(field==='active')value=String(value)==='false'?'false':'true';if(field==='dates'){value=normD(value);if(!value)throw new Error('Pilih minimal satu tanggal.')}let n=0;db.teachers.forEach(t=>{if(!matchT(t,target))return;const cur=field==='modes'?modesOf(t):field==='dates'?normD(t.dates):(isOn(t.active)?'true':'false');if(cur!==value){t[field]=value;n++}});save();return n},
     adminExport(tk){auth(tk);return{demo:true}},
     adminListExports(tk){auth(tk);return{folderUrl:'',files:[]}},
     resetDemo(){db=seed();save();return true}};
@@ -573,12 +575,17 @@ function renderAG(){const box=$('#a-g'),D=A.D;
     <div class="actions"><button class="btn ghost" id="gcancel">Batal</button><button class="btn" id="gsave">Simpan guru</button></div></div>`;return}
   const units=[...new Set(D.teachers.filter(t=>catOf(t)==='bidang').map(t=>t.unit).filter(Boolean))].sort();
   const tgt=[['all','Semua guru'],...CATS.map(c=>['cat:'+c,'Semua '+CATL[c].toLowerCase()]),...units.map(u=>['unit:'+u,'Bidang studi: '+u])];
+  const one=CATS.map(c=>{const ts=D.teachers.filter(t=>catOf(t)===c);return ts.length?`<optgroup label="Satu guru · ${CATL[c]}">${ts.map(t=>`<option value="ids:${esc(t.id)}" ${A.btg==='ids:'+t.id?'selected':''}>${esc(t.name)}${c==='bidang'&&t.unit?' · '+esc(t.unit):''}</option>`).join('')}</optgroup>`:''}).join('');
+  const bd=A.bdates||'';
   const gc=A.gcat||'all';const shown=D.teachers.filter(t=>gc==='all'||catOf(t)===gc).sort((a,b)=>CATS.indexOf(catOf(a))-CATS.indexOf(catOf(b))||((ALLC.indexOf(clsOf(a)[0])+1)||0)-((ALLC.indexOf(clsOf(b)[0])+1)||0)||a.name.localeCompare(b.name));
   const sum=c=>{const ts=D.teachers.filter(t=>catOf(t)===c);return ts.filter(t=>isOn(t.active)).length+'/'+ts.length};
   box.innerHTML=`<div class="card"><h3>Atur banyak guru sekaligus</h3><p class="sub" style="margin-bottom:12px">Pilih semua guru, satu jenis guru, atau satu bidang studi. Contoh: "Semua guru bidang studi" lalu Hanya online.</p>
-  <div class="bulk"><select id="btg" aria-label="Berlaku untuk">${tgt.map(x=>`<option value="${esc(x[0])}" ${A.btg===x[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select>
-  <select id="bact" aria-label="Ubah menjadi"><optgroup label="Mode pertemuan">${Object.keys(MODEL).map(k=>`<option value="modes|${k}">${MODEL[k]}</option>`).join('')}</optgroup><optgroup label="Tampil di halaman orang tua"><option value="active|true">Aktif (tampil)</option><option value="active|false">Tidak aktif (disembunyikan)</option></optgroup></select>
-  <button class="btn" id="bapply">Terapkan</button></div></div>
+  <div class="bulk"><select id="btg" aria-label="Berlaku untuk"><optgroup label="Banyak guru">${tgt.map(x=>`<option value="${esc(x[0])}" ${A.btg===x[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</optgroup>${one}</select>
+  <select id="bact" aria-label="Ubah menjadi"><optgroup label="Tanggal PTI"><option value="dates|" ${A.bact==='dates|'?'selected':''}>Ganti tanggal PTI…</option></optgroup><optgroup label="Mode pertemuan">${Object.keys(MODEL).map(k=>`<option value="modes|${k}" ${A.bact==='modes|'+k?'selected':''}>${MODEL[k]}</option>`).join('')}</optgroup><optgroup label="Tampil di halaman orang tua"><option value="active|true" ${A.bact==='active|true'?'selected':''}>Aktif (tampil)</option><option value="active|false" ${A.bact==='active|false'?'selected':''}>Tidak aktif (disembunyikan)</option></optgroup></select>
+  <button class="btn" id="bapply">Terapkan</button></div>
+  <div id="bdbox" ${A.bact==='dates|'?'':'hidden'} style="margin-top:12px"><div class="row"><input type="date" id="bdi" style="max-width:220px" aria-label="Tanggal"><button class="btn ghost sm" id="bda">Tambah tanggal</button></div>
+  <div class="pills">${bd?bd.split(',').map(d=>`<span>${esc(fmtShort(d))}<button data-bdr="${esc(d)}" aria-label="Hapus tanggal">×</button></span>`).join(''):'<span style="padding-right:12px">Belum ada tanggal dipilih</span>'}</div>
+  <p class="hint">Tanggal ini <b>menggantikan</b> tanggal lama semua guru yang dipilih. Booking yang sudah ada tidak ikut pindah; cek di tab Jadwal &amp; booking.</p></div></div>
   <div class="card"><div class="row between" style="margin-bottom:12px"><div><h2>Guru &amp; jadwal</h2><p class="sub" style="margin:0">Aktif = tampil di halaman orang tua. ${CATS.map(c=>CATL[c]+' '+sum(c)+' aktif').join(' · ')}</p></div><button class="btn" id="gadd">Tambah guru</button></div>
   <div class="tabs" style="margin-bottom:10px">${[['all','Semua'],...CATS.map(c=>[c,CATL[c]])].map(x=>`<button class="chip ${gc===x[0]?'on':''}" data-gcat="${x[0]}">${x[1]}</button>`).join('')}</div>
   ${shown.length?`<table class="stack"><thead><tr><th>Aktif</th><th>Guru</th><th>Kelas / level</th><th>Mode</th><th>Jadwal</th><th>Terisi</th><th></th></tr></thead><tbody>${shown.map(t=>{const sl=slotsFor(t);const n=D.bookings.filter(b=>b.teacherId===t.id&&b.status==='Aktif').length;
@@ -588,7 +595,10 @@ $('#a-g').addEventListener('click',async e=>{const id=e.target.id;
   if(id==='gadd'){A.tedit={id:'',cat:A.gcat&&A.gcat!=='all'?A.gcat:'bidang',name:'',unit:'',kelas:'',classes:'',room:'',email:'',dates:'',start:'08:00',end:'16:00',duration:'15',gap:'0',breakStart:'11:30',breakEnd:'12:30',active:'true',modes:'both'};renderAG()}
   const ge=e.target.closest('[data-ge]');if(ge){A.tedit={...A.D.teachers.find(t=>t.id===ge.dataset.ge)};renderAG()}
   if(id==='gcancel'){A.tedit=null;renderAG()}
-  if(id==='bapply'){const g=$('#btg').value,[f,v]=$('#bact').value.split('|');A.btg=g;const lbl=$('#btg').selectedOptions[0].textContent,vl=$('#bact').selectedOptions[0].textContent;
+  if(id==='bda'){const v=$('#bdi').value;if(!v)return toast('Pilih tanggal dulu',1);A.btg=$('#btg').value;A.bact='dates|';A.bdates=[...new Set((A.bdates?A.bdates.split(','):[]).concat(v))].sort().join(',');renderAG()}
+  const bdr=e.target.closest('[data-bdr]');if(bdr){A.btg=$('#btg').value;A.bdates=A.bdates.split(',').filter(d=>d!==bdr.dataset.bdr).join(',');renderAG()}
+  if(id==='bapply'){const g=$('#btg').value;let[f,v]=$('#bact').value.split('|');A.btg=g;A.bact=$('#bact').value;
+    if(f==='dates'){v=A.bdates||'';if(!v)return toast('Tambahkan minimal satu tanggal dulu',1)}const lbl=$('#btg').selectedOptions[0].textContent,vl=f==='dates'?'tanggal PTI: '+v.split(',').map(fmtShort).join(', '):$('#bact').selectedOptions[0].textContent;
     if(!await ask(`${lbl} → ${vl}?`,'Terapkan'))return;busy(e.target,1,'Menerapkan…');try{const n=await call('adminBulk',g,f,v);toast(n+' guru diubah');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}}
   const gcb=e.target.closest('[data-gcat]');if(gcb){A.gcat=gcb.dataset.gcat;renderAG()}
   if(id==='gda'){const v=$('#gdi').value;if(!v)return toast('Pilih tanggal dulu',1);readTEdit();const ds=new Set(String(A.tedit.dates||'').split(',').filter(Boolean));ds.add(v);A.tedit.dates=[...ds].sort().join(',');renderAG()}
@@ -598,7 +608,8 @@ $('#a-g').addEventListener('click',async e=>{const id=e.target.id;
     busy(e.target,1,'Menyimpan…');try{await call('adminSaveTeacher',t);A.tedit=null;toast('Guru tersimpan');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}}
   const gx=e.target.closest('[data-gx]');if(gx){const t=A.D.teachers.find(x=>x.id===gx.dataset.gx);if(!await ask('Hapus '+t.name+' dari daftar guru?','Ya, hapus'))return;
     try{await call('adminDeleteTeacher',t.id);toast('Guru dihapus');await reload()}catch(err){toast(err.message,1)}}});
-$('#a-g').addEventListener('change',async e=>{const c=e.target.closest('[data-act]');if(!c)return;const on=c.checked;c.disabled=true;
+$('#a-g').addEventListener('change',async e=>{if(e.target.id==='bact'){A.bact=e.target.value;A.btg=$('#btg').value;$('#bdbox').hidden=A.bact!=='dates|';if(A.bact==='dates|'&&!A.bdates){const t=A.D.teachers.find(x=>isOn(x.active))||A.D.teachers[0];A.bdates=t?normDates(t.dates):'';renderAG()}return}
+  const c=e.target.closest('[data-act]');if(!c)return;const on=c.checked;c.disabled=true;
   try{await call('adminBulk','ids:'+c.dataset.act,'active',on?'true':'false');const t=A.D.teachers.find(x=>x.id===c.dataset.act);t.active=on?'true':'false';toast(t.name+(on?' aktif, tampil di halaman orang tua':' tidak aktif, disembunyikan'));renderAG()}
   catch(err){c.checked=!on;c.disabled=false;toast(err.message,1)}});
 $('#a-g').addEventListener('input',e=>{if(!A.tedit||!['gs','gend','gdu','gg','gbs','gbe'].includes(e.target.id))return;readTEdit();const ds=String(A.tedit.dates||'').split(',').filter(Boolean).length;const per=slotsFor({...A.tedit,dates:'2000-01-01'}).length;$('#gprev').innerHTML=`${per} sesi per hari × ${ds} hari = <b>${per*ds} slot</b>`});
