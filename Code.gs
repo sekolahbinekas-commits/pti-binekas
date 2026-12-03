@@ -21,13 +21,15 @@ const CATS = ['kelas', 'bidang', 'tasmi'];
 const MODES = ['both', 'online', 'offline'];
 const B_COLS = ['code', 'teacherId', 'teacherName', 'room', 'date', 'time', 'end', 'parentName', 'studentName',
   'studentClass', 'email', 'mode', 'topic', 'status', 'createdAt', 'updatedAt',
-  'reqDate', 'reqTime', 'reqEnd', 'reqNote', 'reqAt']; // req* = permintaan pindah jadwal dari orang tua (menunggu admin)
+  'reqDate', 'reqTime', 'reqEnd', 'reqNote', 'reqAt',
+  'ppi', 'pair', 'munTime', 'munName']; // ppi = siswa PPI; pair = kode booking induk (baris munaqosyah); munTime/munName = bagian munaqosyah di akhir sesi homeroom. req* = permintaan pindah jadwal dari orang tua (menunggu admin)
 const DEFAULT_SETTINGS = {
   title: 'Pendaftaran PTI',
   subtitle: 'SD Binekas · Semester 1 TA 2026/2027',
-  info: 'Senin–Selasa, 21–22 Desember 2026. Sesi 15–30 menit.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link video call dikirim guru lewat email.',
+  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers + Munaqosyah 30 menit.\nSubject Teachers 15 menit.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link video call dikirim guru lewat email.',
   open: 'true',
   publicUrl: '', // alamat halaman (mis. GitHub Pages). Kosong = pakai URL Web App Apps Script
+  notifyEmail: 'pti.sdbinekas@gmail.com', // email panitia: semua notifikasi (booking baru, batal, minta pindah) masuk ke sini; juga jadi Reply-To email orang tua
   contact: ''   // kontak admin yang tampil untuk orang tua, mis. "TU SD Binekas: 0812-xxxx (WA) / pti.sdbinekas@gmail.com"
 };
 
@@ -123,14 +125,17 @@ function isiDataGuruBinekas() {
 
 function getPublicData() {
   const teachers = rows_(SH.T, T_COLS).filter(t => isOn_(t.active)).map(t => { const c = Object.assign({}, t); delete c.email; return c; });
-  const taken = Array.from(occupied_(rows_(SH.B, B_COLS), ''));
-  return { settings: getSettings_(), teachers: teachers, taken: taken };
+  const all = rows_(SH.B, B_COLS);
+  const taken = Array.from(occupied_(all, ''));
+  const st = getSettings_(); delete st.notifyEmail;
+  return { settings: st, teachers: teachers, taken: taken, busy: busyList_(all, '') };
 }
 
 function createBooking(p) {
   const b = withLock_(() => saveBooking_(p || {}, { admin: false }));
   const s = getSettings_(), t = rows_(SH.T, T_COLS).find(x => x.id === b.teacherId) || {};
   mailParent_(b, s, 'baru');
+  mailSchool_(b, s, 'baru');
   if (t.email) mailTeacher_(b, t, s);
   return b;
 }
@@ -142,14 +147,17 @@ function findBooking(code, email) {
 }
 
 function cancelBooking(code, email) {
-  return withLock_(() => {
+  const res = withLock_(() => {
     const b = findOwn_(code, email);
     if (!b) throw new Error('Booking tidak ditemukan.');
     b.status = 'Dibatalkan';
     b.updatedAt = now_();
+    syncPair_(b, rows_(SH.B, B_COLS));
     update_(SH.B, B_COLS, b);
     return b;
   });
+  mailSchool_(res, getSettings_(), 'batal');
+  return res;
 }
 
 /** Orang tua mengajukan pindah jam (guru yang sama). Jam baru ditahan, jadwal lama tetap berlaku sampai admin menyetujui. */
@@ -161,10 +169,11 @@ function requestReschedule(code, email, date, time, note) {
     if (b.reqDate) throw new Error('Masih ada permintaan pindah yang menunggu admin. Batalkan dulu permintaan itu jika ingin memilih jam lain.');
     const t = rows_(SH.T, T_COLS).find(x => x.id === b.teacherId);
     if (!t) throw new Error('Guru tidak ditemukan. Silakan hubungi admin.');
-    const slot = slotsFor_(t).find(x => x.date === date && x.time === time);
+    const allT = rows_(SH.T, T_COLS).filter(x => isOn_(x.active));
+    const slot = slotsFor_(t, toMin_(b.end) - toMin_(b.time), dayFor_(allT, catOf_(t), b.studentClass)).find(x => x.date === date && x.time === time);
     if (!slot) throw new Error('Jam tersebut tidak tersedia.');
     if (slot.date === b.date && slot.time === b.time) throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
-    if (occupied_(rows_(SH.B, B_COLS), b.code).has(t.id + '|' + slot.date + '|' + slot.time)) throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');
+    if (clash_(rows_(SH.B, B_COLS), t.id, slot.date, slot.time, slot.end, b.code)) throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');
     b.reqDate = slot.date; b.reqTime = slot.time; b.reqEnd = slot.end; b.reqNote = clean_(note, 300); b.reqAt = now_();
     update_(SH.B, B_COLS, b);
     return b;
@@ -195,6 +204,31 @@ function occupied_(all, exceptCode) {
     if (b.reqDate) set.add(b.teacherId + '|' + b.reqDate + '|' + b.reqTime);
   });
   return set;
+}
+
+/** Interval terpakai [guru, tanggal, menitMulai, menitSelesai] — dipakai untuk cek tabrakan (sesi bisa 10/15/30 menit). */
+function busyList_(all, ex) {
+  const o = [];
+  all.forEach(b => {
+    if (b.status !== 'Aktif' || b.code === ex || (ex && b.pair === ex)) return;
+    o.push([b.teacherId, b.date, toMin_(b.time), toMin_(b.end)]);
+    if (b.reqDate) o.push([b.teacherId, b.reqDate, toMin_(b.reqTime), toMin_(b.reqEnd)]);
+  });
+  return o;
+}
+function clash_(all, tid, date, s, e, ex) {
+  const a = toMin_(s), z = toMin_(e);
+  return busyList_(all, ex).some(x => x[0] === tid && x[1] === date && x[2] < z && a < x[3]);
+}
+/** Samakan baris munaqosyah dengan booking induknya (tanggal, jam akhir, data anak, status). */
+function syncPair_(b, all) {
+  all.filter(x => x.pair === b.code).forEach(x => {
+    x.date = b.date; x.end = b.end; x.time = fromMin_(toMin_(b.end) - MUN);
+    ['parentName', 'studentName', 'studentClass', 'email', 'mode', 'status'].forEach(k => x[k] = b[k]);
+    x.updatedAt = b.updatedAt;
+    update_(SH.B, B_COLS, x);
+    b.munTime = x.time; b.munName = x.teacherName;
+  });
 }
 
 /* ================= API halaman admin (email + password) ================= */
@@ -320,6 +354,7 @@ function adminCancelBooking(token, code, notify) {
     const x = rows_(SH.B, B_COLS).find(r => r.code === code);
     if (!x) throw new Error('Booking tidak ditemukan.');
     x.status = 'Dibatalkan'; x.updatedAt = now_();
+    syncPair_(x, rows_(SH.B, B_COLS));
     update_(SH.B, B_COLS, x);
     return x;
   });
@@ -334,12 +369,14 @@ function adminResolveRequest(token, code, approve, note, notify) {
     const x = rows_(SH.B, B_COLS).find(r => r.code === code);
     if (!x || !x.reqDate) throw new Error('Permintaan tidak ditemukan atau sudah diproses.');
     if (approve) {
-      if (occupied_(rows_(SH.B, B_COLS), x.code).has(x.teacherId + '|' + x.reqDate + '|' + x.reqTime)) throw new Error('Jam yang diminta sudah terpakai booking lain.');
+      if (clash_(rows_(SH.B, B_COLS), x.teacherId, x.reqDate, x.reqTime, x.reqEnd, x.code)) throw new Error('Jam yang diminta sudah terpakai booking lain.');
       x.date = x.reqDate; x.time = x.reqTime; x.end = x.reqEnd;
     }
     x.updatedAt = now_();
     const asked = { date: x.reqDate, time: x.reqTime, end: x.reqEnd };
-    clearReq_(x); update_(SH.B, B_COLS, x);
+    clearReq_(x);
+    if (approve) syncPair_(x, rows_(SH.B, B_COLS));
+    update_(SH.B, B_COLS, x);
     x._asked = asked;
     return x;
   });
@@ -641,22 +678,27 @@ function exportSlides_(name, s, label, list, groups) {
 function saveBooking_(p, opt) {
   const s = getSettings_();
   if (!opt.admin && !isOn_(s.open)) throw new Error('Pendaftaran PTI sedang ditutup.');
-  const t = rows_(SH.T, T_COLS).find(x => x.id === p.teacherId && (opt.admin || isOn_(x.active)));
+  const allT = rows_(SH.T, T_COLS);
+  const t = allT.find(x => x.id === p.teacherId && (opt.admin || isOn_(x.active)));
   if (!t) throw new Error('Guru tidak ditemukan.');
-  const slot = slotsFor_(t).find(x => x.date === p.date && x.time === p.time);
-  if (!slot) throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
   const parentName = clean_(p.parentName, 80), studentName = clean_(p.studentName, 80);
   if (!parentName || !studentName) throw new Error('Nama orang tua dan nama anak wajib diisi.');
   const email = clean_(p.email, 120).toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Email belum benar.');
   const studentClass = clean_(p.studentClass, 60);
   if (!studentClass) throw new Error('Kelas anak wajib dipilih.');
+  if (!opt.admin && !teachesC_(t, studentClass)) throw new Error('Guru ini tidak mengajar kelas ' + studentClass + '.');
 
   const all = rows_(SH.B, B_COLS);
   const code = String(p.code || '').trim().toUpperCase();
   const old = code ? all.find(x => x.code === code) : null;
   if (code && !old) throw new Error('Booking tidak ditemukan.');
-  if (occupied_(all, code).has(t.id + '|' + slot.date + '|' + slot.time)) {
+  const ppi = p.ppi !== undefined ? (p.ppi === 'Ya' || p.ppi === true) : (old ? old.ppi === 'Ya' : false);
+  const dur = old ? toMin_(old.end) - toMin_(old.time) : durFor_(t);
+  const only = opt.admin ? '' : dayFor_(allT.filter(x => isOn_(x.active)), catOf_(t), studentClass);
+  const slot = slotsFor_(t, dur, only).find(x => x.date === p.date && x.time === p.time);
+  if (!slot) throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
+  if (clash_(all, t.id, slot.date, slot.time, slot.end, code)) {
     throw new Error(opt.admin ? 'Jam ini sudah dipakai booking lain.' : 'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
   }
   if (!opt.admin) {
@@ -669,10 +711,30 @@ function saveBooking_(p, opt) {
     date: slot.date, time: slot.time, end: slot.end, parentName: parentName, studentName: studentName, studentClass: studentClass,
     email: email, mode: modeFor_(t, p.mode), topic: clean_(p.topic, 500),
     status: 'Aktif', createdAt: old ? old.createdAt : now_(), updatedAt: old ? now_() : '',
-    reqDate: old ? old.reqDate : '', reqTime: old ? old.reqTime : '', reqEnd: old ? old.reqEnd : '', reqNote: old ? old.reqNote : '', reqAt: old ? old.reqAt : ''
+    reqDate: old ? old.reqDate : '', reqTime: old ? old.reqTime : '', reqEnd: old ? old.reqEnd : '', reqNote: old ? old.reqNote : '', reqAt: old ? old.reqAt : '',
+    ppi: ppi ? 'Ya' : '', pair: old ? old.pair : '', munTime: old ? old.munTime : '', munName: old ? old.munName : ''
   };
   if (b.reqDate && b.reqDate === b.date && b.reqTime === b.time) clearReq_(b); // admin sudah memindahkan ke jam yang diminta
-  if (old) update_(SH.B, B_COLS, b); else append_(SH.B, B_COLS, b);
+  if (old) {
+    syncPair_(b, all);
+    update_(SH.B, B_COLS, b);
+    return b;
+  }
+  // Booking baru ke wali kelas: otomatis ikut jadwal munaqosyah (tasmi kelas itu) di 10 menit terakhir
+  let pb = null;
+  if (catOf_(t) === 'kelas') {
+    const m = allT.find(x => catOf_(x) === 'tasmi' && isOn_(x.active) && clsList_(x).indexOf(studentClass) >= 0);
+    if (m) {
+      const ms = fromMin_(toMin_(slot.end) - MUN);
+      if (!clash_(all, m.id, slot.date, ms, slot.end, '')) {
+        pb = Object.assign({}, b, { code: newCode_(all.concat([b])), teacherId: m.id, teacherName: m.name, room: m.room || '', time: ms,
+          topic: 'Munaqosyah (bagian dari sesi ' + t.name + ')', pair: b.code, ppi: '', munTime: '', munName: '' });
+        b.munTime = ms; b.munName = m.name;
+      }
+    }
+  }
+  append_(SH.B, B_COLS, b);
+  if (pb) append_(SH.B, B_COLS, pb);
   return b;
 }
 
@@ -690,12 +752,25 @@ function findOwn_(code, email) {
   return rows_(SH.B, B_COLS).find(b => b.code === code && b.email.toLowerCase() === email) || null;
 }
 
-function slotsFor_(t) {
+const MUN = 10; // menit munaqosyah di akhir sesi homeroom
+function catOf_(t) { return CATS.indexOf(t.cat) >= 0 ? t.cat : 'bidang'; }
+function clsList_(t) { return String(t.classes || '').split('|').map(x => x.trim()).filter(Boolean); }
+function teachesC_(t, c) { const l = clsList_(t); return !l.length || l.indexOf(c) >= 0; }
+/** Homeroom: level ganjil di tanggal pertama, genap di tanggal kedua. Subject Teachers: kebalikannya. Hanya bila ada >=2 tanggal. */
+function dayFor_(teachers, cat, cls) {
+  const lv = parseInt(String(cls || '').charAt(0), 10) || 0;
+  const d = Array.from(new Set([].concat.apply([], teachers.filter(t => catOf_(t) === cat).map(t => String(t.dates || '').split(',').map(x => x.trim()).filter(Boolean))))).sort();
+  if (d.length < 2 || !lv) return '';
+  const odd = lv % 2 === 1;
+  return cat === 'kelas' ? (odd ? d[0] : d[1]) : (odd ? d[1] : d[0]);
+}
+function durFor_(t) { return catOf_(t) === 'kelas' ? 30 : (parseInt(t.duration, 10) || 15); }
+function slotsFor_(t, dur, only) {
   const out = [], s = toMin_(t.start || '08:00'), e = toMin_(t.end || '12:00');
-  const d = parseInt(t.duration, 10) || 15, g = parseInt(t.gap, 10) || 0;
+  const d = parseInt(dur, 10) || parseInt(t.duration, 10) || 15, g = parseInt(t.gap, 10) || 0;
   if (d < 5) return out;
   const bs = t.breakStart && t.breakEnd ? toMin_(t.breakStart) : -1, be = bs >= 0 ? toMin_(t.breakEnd) : -1;
-  String(t.dates || '').split(',').map(x => x.trim()).filter(Boolean).sort().forEach(date => {
+  String(t.dates || '').split(',').map(x => x.trim()).filter(Boolean).sort().filter(x => !only || x === only).forEach(date => {
     for (let m = s; m + d <= e; m += d + g) {
       if (bs >= 0 && m < be && m + d > bs) { m = be - d - g; continue; } // lewati jam istirahat
       out.push({ date: date, time: fromMin_(m), end: fromMin_(m + d) });
@@ -815,14 +890,37 @@ function mailParent_(b, s, kind, note) {
     (note ? '\n\nCatatan admin: ' + note : '') + (s.info && kind !== 'batal' ? '\n\n' + s.info : '') +
     (cekUrl ? '\n\nCek atau ubah jadwal: ' + cekUrl : '') + (s.contact ? '\n\nKontak admin: ' + s.contact : '') + '\n\nTerima kasih.';
   try {
-    MailApp.sendEmail({ to: b.email, name: s.title || 'PTI', subject: k.subject + ' ' + b.code + ' — ' + tgl_(b.date) + ' ' + b.time,
+    send_({ to: b.email, name: s.title || 'PTI', subject: k.subject + ' ' + b.code + ' — ' + tgl_(b.date) + ' ' + b.time,
       body: text, htmlBody: shell_(s, k.tag, k.color, k.title, inner) });
     return true;
   } catch (err) { console.warn('Email gagal: ' + err); return false; }
 }
 
+/** Kirim email; Reply-To diarahkan ke email panitia (notifyEmail) bila diisi. */
+function send_(opt) {
+  const n = String(getSettings_().notifyEmail || '').trim();
+  if (n && !opt.replyTo) opt.replyTo = n;
+  MailApp.sendEmail(opt);
+}
+
+/** Notifikasi ke email panitia: ada orang tua yang mendaftar / membatalkan. */
+function mailSchool_(b, s, kind) {
+  const to = String(s.notifyEmail || '').trim();
+  if (!to || !b) return;
+  const baru = kind === 'baru', url = adminLink_();
+  const inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 18px"><b>' + h_(b.parentName) + '</b> ' + (baru ? 'mendaftar PTI.' : 'membatalkan jadwal PTI.') + '</p>' +
+    rowsHtml_([['Kode', b.code], ['Guru', b.teacherName], ['Hari', tgl_(b.date)], ['Jam', b.time + '–' + b.end + ' WIB'], ['Mode', b.mode],
+      ['Anak', b.studentName + ' · ' + b.studentClass], ['Email', b.email], ['Topik', b.topic]]) +
+    (url ? '<div style="margin:20px 0 10px">' + btn_(url, 'Buka halaman admin', true) + '</div>' : '');
+  try {
+    send_({ to: to, name: s.title || 'PTI', subject: (baru ? 'Booking PTI baru: ' : 'Booking PTI dibatalkan: ') + b.studentName + ' (' + b.code + ')',
+      body: b.parentName + (baru ? ' mendaftar PTI.\n\n' : ' membatalkan jadwal PTI.\n\n') + detail_(b) + '\nEmail orang tua : ' + b.email + (url ? '\n\nHalaman admin: ' + url : ''),
+      htmlBody: shell_(s, baru ? 'Booking baru' : 'Dibatalkan', baru ? '#1e9e5a' : '#c0392b', baru ? 'Booking PTI baru' : 'Jadwal dibatalkan', inner, true) });
+  } catch (err) { console.warn('Email panitia gagal: ' + err); }
+}
+
 function mailAdmins_(b, s) {
-  const to = Object.keys(getAdmins_()).join(',');
+  const to = String(s.notifyEmail || '').trim() || Object.keys(getAdmins_()).join(',');
   if (!to) return;
   const url = appUrl_();
   const inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 18px"><b>' + h_(b.parentName) + '</b> meminta pindah jadwal PTI. Jam baru sudah ditahan sampai admin memutuskan.</p>' +
@@ -833,7 +931,7 @@ function mailAdmins_(b, s) {
     rowsHtml_([['Kode', b.code], ['Guru', b.teacherName], ['Anak', b.studentName + ' · ' + b.studentClass], ['Email', b.email], ['Alasan', b.reqNote]]) +
     '<div style="margin:20px 0 10px">' + (url ? btn_(adminLink_(), 'Setujui / tolak di halaman admin', true) : '') + '</div>';
   try {
-    MailApp.sendEmail({ to: to, name: s.title || 'PTI', subject: 'Permintaan pindah jadwal PTI: ' + b.studentName + ' (' + b.code + ')',
+    send_({ to: to, name: s.title || 'PTI', subject: 'Permintaan pindah jadwal PTI: ' + b.studentName + ' (' + b.code + ')',
       body: b.parentName + ' meminta pindah jadwal PTI.\n\nDari : ' + tgl_(b.date) + ', ' + b.time + '\nKe   : ' + tgl_(b.reqDate) + ', ' + b.reqTime +
         '\nGuru : ' + b.teacherName + '\nAnak : ' + b.studentName + ' · ' + b.studentClass + (b.reqNote ? '\nAlasan: ' + b.reqNote : '') + (url ? '\n\nHalaman admin: ' + adminLink_() : ''),
       htmlBody: shell_(s, 'Perlu persetujuan', '#c98a00', 'Permintaan pindah jadwal', inner, true) });
@@ -846,9 +944,43 @@ function mailTeacher_(b, t, s) {
       ['Orang tua', b.parentName], ['Email', b.email], ['Topik', b.topic], ['Kode', b.code]]) +
     '<div style="margin:20px 0 10px">' + btn_(gcal_(b), 'Tambah ke Google Calendar', true) + '</div>';
   try {
-    MailApp.sendEmail({ to: t.email, name: s.title || 'PTI', subject: 'Booking PTI baru: ' + b.studentName + ' — ' + tgl_(b.date) + ' ' + b.time,
+    send_({ to: t.email, name: s.title || 'PTI', subject: 'Booking PTI baru: ' + b.studentName + ' — ' + tgl_(b.date) + ' ' + b.time,
       body: 'Ada booking PTI baru untuk Anda:\n\n' + detail_(b) + '\nEmail orang tua : ' + b.email, htmlBody: shell_(s, 'Booking baru', '#1e9e5a', 'Booking PTI baru', inner, true) });
   } catch (err) { console.warn('Email guru gagal: ' + err); }
+}
+
+/**
+ * Jalankan SEKALI dari editor (pilih fungsi ini lalu Run) untuk memasang alur baru:
+ *  - semua guru kelas + tasmi diaktifkan (tasmi 10 menit = bagian munaqosyah)
+ *  - email panitia (notifyEmail) = pti.sdbinekas@gmail.com, teks info 3 baris
+ *  - menambah akun admin; password acak ditulis di Execution log, segera minta dibagikan lalu diganti.
+ */
+function siapkanAlurBaru() {
+  setup();
+  rows_(SH.T, T_COLS).forEach(t => {
+    const cat = catOf_(t);
+    if (cat === 'bidang') return;
+    t.active = 'true';
+    if (cat === 'tasmi') t.duration = '10';
+    if (cat === 'kelas') t.duration = '30';
+    update_(SH.T, T_COLS, t);
+  });
+  const cur = getSettings_();
+  cur.notifyEmail = 'pti.sdbinekas@gmail.com';
+  cur.info = DEFAULT_SETTINGS.info;
+  const sh = sheet_(SH.S, ['key', 'value']);
+  const rows = Object.keys(cur).map(k => [k, safe_(cur[k])]);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).clearContent();
+  sh.getRange(2, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
+  const admins = getAdmins_();
+  ['pti.sdbinekas@gmail.com', 'fkrisabesal22@gmail.com', 'lantangyoga10@gmail.com'].forEach(e => {
+    if (admins[e]) { console.log('Sudah admin: ' + e); return; }
+    const pw = 'PTI-' + Utilities.getUuid().slice(0, 8);
+    admins[e] = hashPw_(pw);
+    console.log('ADMIN BARU: ' + e + ' / password awal: ' + pw);
+  });
+  saveAdmins_(admins);
+  console.log('Selesai. Admin sekarang: ' + Object.keys(admins).join(', '));
 }
 
 /* ================= Akun admin ================= */
@@ -883,6 +1015,8 @@ function sheet_(name, cols) {
     sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@'); // simpan semua sebagai teks
     sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
     sh.setFrozenRows(1);
+  } else if (sh.getMaxColumns() >= cols.length && String(sh.getRange(1, cols.length).getValue()) !== cols[cols.length - 1]) {
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); // tambah kolom baru di header
   }
   return sh;
 }
