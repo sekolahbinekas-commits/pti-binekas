@@ -704,6 +704,7 @@ function renderAX(){const D=A.D;const dates=[...new Set(D.teachers.flatMap(t=>sl
   <div class="xopts">
    <button class="xopt" data-x="sheet"><span class="xic" style="background:#188038">XLS</span><b>Spreadsheet</b><span>Tab "Semua booking" + satu tab per guru, dengan kolom Hadir dan Catatan.</span><em>Google Sheets · Excel · PDF</em></button>
    <button class="xopt" data-x="doc"><span class="xic" style="background:#1a73e8">DOC</span><b>Dokumen</b><span>Ringkasan, lalu lembar jadwal per guru (satu halaman per guru, A4 mendatar), siap print.</span><em>Google Docs · Word · PDF</em></button>
+   <button class="xopt" data-x="pdf"><span class="xic" style="background:#d93025">PDF</span><b>PDF per guru</b><span>Satu file PDF untuk setiap guru (seperti satu tab per guru di Excel), dikemas dalam satu ZIP. Langsung diunduh.</span><em>Langsung unduh · ZIP berisi PDF</em></button>
    <button class="xopt" data-x="slides"><span class="xic" style="background:#e37400">PPT</span><b>Presentasi</b><span>Cover, lalu satu slide per guru per hari (10 jam per slide). Hanya jam yang terisi.</span><em>Google Slides · PowerPoint · PDF</em></button>
   </div><div id="xres" style="margin-top:14px"></div></div>
   <div class="card"><div class="row between"><h3 style="margin:0">Arsip sebelumnya</h3><span id="xfold"></span></div><div id="xarc" class="load">Memuat arsip…</div></div>`;
@@ -718,9 +719,76 @@ async function loadArc(){try{const r=await call('adminListExports');X.arc=r;
   $('#xarc').className='';$('#xarc').innerHTML=r.files.length?`<table class="stack"><thead><tr><th>Dibuat</th><th>Jenis</th><th>Nama file</th><th>Unduh</th></tr></thead><tbody>${r.files.map(f=>`<tr><td class="t">${esc(f.created)}</td><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td class="dl">${dlLinks(f)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada file arsip.</p>'}
   catch(err){$('#xarc').className='warn';$('#xarc').textContent='Gagal memuat arsip: '+err.message}}
 $('#a-x').addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(!b)return;
+  if(b.dataset.x==='pdf'){try{const n=exportPdfPerGuru();toast(n+' file PDF dibuat')}catch(err){toast(err.message,1)}return}
   const all=$$('#a-x .xopt');all.forEach(x=>x.disabled=true);const em=b.querySelector('em'),old=em.textContent;em.textContent='Membuat file… bisa 10–60 detik';
   try{X.res=await call('adminExport',b.dataset.x,{t:X.t,d:X.d,st:X.st,empty:X.empty});showRes(X.res);if(!X.res.demo){toast('File dibuat di Google Drive');loadArc()}}
   catch(err){toast(err.message,1)}finally{all.forEach(x=>x.disabled=false);em.textContent=old}});
+
+/* ---- PDF per guru (satu file PDF per guru, dikemas ZIP; dibuat di browser tanpa pustaka luar) ---- */
+const PDFX=(()=>{
+  const WR=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+  const WB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+  const MAP={'–':0x96,'—':0x97,'‘':0x91,'’':0x92,'“':0x93,'”':0x94,'…':0x85,'•':0x95};
+  const codes=s=>{const o=[];for(const ch of String(s??'').normalize('NFC')){const c=ch.codePointAt(0);o.push(MAP[ch]||(c>=32&&c<=255?c:(c===9||c===10?32:(c<32?32:63))))}return o};
+  const cw=(c,b)=>c>=32&&c<=126?(b?WB:WR)[c-32]:(c===0x96?556:c===0x97?1000:c===0x95?350:556);
+  const tw=(s,b,sz)=>codes(s).reduce((a,c)=>a+cw(c,b),0)*sz/1000;
+  function wrap(s,w,b,sz){const out=[];String(s??'').split(/\n/).forEach(par=>{let line='';par.split(/\s+/).filter(Boolean).forEach(word=>{
+      while(tw(word,b,sz)>w){let k=word.length;while(k>1&&tw(word.slice(0,k),b,sz)>w)k--;if(line){out.push(line);line=''}out.push(word.slice(0,k));word=word.slice(k)}
+      const tryl=line?line+' '+word:word;if(tw(tryl,b,sz)<=w)line=tryl;else{out.push(line);line=word}});out.push(line)});return out.length?out:['']}
+  const hex=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
+  const lit=s=>'('+codes(s).map(c=>c===40||c===41||c===92?'\\'+String.fromCharCode(c):c>126||c<32?'\\'+c.toString(8).padStart(3,'0'):String.fromCharCode(c)).join('')+')';
+  class Doc{constructor(){this.pages=[];this.W=842;this.H=595;this.np()}
+    np(){this.cur=[];this.pages.push(this.cur);return this}
+    rect(x,y,w,h,col){this.cur.push(hex(col)+' rg '+x.toFixed(1)+' '+(this.H-y-h).toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1)+' re f')}
+    line(x1,y,x2,col){this.cur.push(hex(col)+' RG 0.5 w '+x1.toFixed(1)+' '+(this.H-y).toFixed(1)+' m '+x2.toFixed(1)+' '+(this.H-y).toFixed(1)+' l S')}
+    text(s,x,y,sz,b,col){this.cur.push('BT '+hex(col||'#000000')+' rg /'+(b?'F2':'F1')+' '+sz+' Tf '+x.toFixed(1)+' '+(this.H-y).toFixed(1)+' Td '+lit(s)+' Tj ET')}
+    bytes(){const enc=new TextEncoder(),objs=[];const add=s=>{objs.push(s);return objs.length};
+      add('<< /Type /Catalog /Pages 2 0 R >>');add('');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+      const kids=[];this.pages.forEach(p=>{const cs=p.join('\n'),c=add('<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');const pg=add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+this.W+' '+this.H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+c+' 0 R >>');kids.push(pg+' 0 R')});
+      objs[1]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+kids.length+' >>';
+      let out='%PDF-1.4\n',off=[];objs.forEach((o,i)=>{off.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});
+      const xr=out.length;out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+      const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}}
+  /* isi dibuat dari karakter 0-255 saja (lit() sudah meng-escape), jadi satu karakter = satu byte */
+  const COLS=[['Jam',60],['Orang tua',110],['Anak',110],['Kelas',58],['Email',120],['Mode',52],['Topik',100],['Kode',44],['Hadir',30],['Catatan',86]];
+  function teacherPdf(t,gs,subtitle){const d=new Doc(),M=36,TW=COLS.reduce((a,c)=>a+c[1],0),LH=10.5,FS=8;let y=0,pageNo=0;
+    const head=()=>{pageNo++;y=M+10;d.text(t.name+' — '+[t.unit,t.kelas].filter(Boolean).join(' · '),M,y,15,1,'#241c80');y+=14;if(subtitle){d.text(subtitle,M,y,9,0,'#555555');y+=6}
+      d.text('Hal. '+pageNo,M+TW-30,d.H-20,8,0,'#777777');y+=10};
+    const th=()=>{d.rect(M,y-10,TW,16,'#241c80');let x=M;COLS.forEach(c=>{d.text(c[0],x+3,y+1,FS,1,'#ffffff');x+=c[1]});y+=10};
+    head();
+    gs.forEach(g=>{if(y>d.H-90){d.np();head()}
+      y+=8;d.text(fmtDate(g.date),M,y,11,1);y+=14;th();
+      g.rows.forEach(r=>{const cells=r.empty?[r.time+'–'+r.end,'— kosong —','','','','','','','','']:[r.time+'–'+r.end,r.parentName,r.studentName,r.studentClass,r.email,r.mode,r.topic,r.code,r.attend||'',''];
+        const wr=cells.map((c,i)=>wrap(c,COLS[i][1]-6,0,FS)),n=Math.max(...wr.map(a=>a.length)),h=n*LH+6;
+        if(y+h>d.H-36){d.np();head();th()}
+        let x=M;wr.forEach((ls,i)=>{ls.forEach((l,k)=>d.text(l,x+3,y+8+k*LH-4,FS,0,r.empty?'#999999':'#000000'));x+=COLS[i][1]});
+        d.line(M,y+h-4,M+TW,'#d0d0d8');y+=h})});
+    return d.bytes()}
+  /* ZIP tanpa kompresi */
+  const CT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+  const crc=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+  function zip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;const now=new Date(),dt=((now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate())&0xFFFF,tm=(now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1)&0xFFFF;
+    const w16=(a,v)=>a.push(v&255,v>>8&255),w32=(a,v)=>a.push(v&255,v>>8&255,v>>16&255,v>>>24&255);
+    files.forEach(f=>{const nm=enc.encode(f.name),c=crc(f.data),h=[];w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,tm);w16(h,dt);w32(h,c);w32(h,f.data.length);w32(h,f.data.length);w16(h,nm.length);w16(h,0);
+      parts.push(new Uint8Array(h),nm,f.data);const e=[];w32(e,0x02014b50);w16(e,20);w16(e,20);w16(e,0x0800);w16(e,0);w16(e,tm);w16(e,dt);w32(e,c);w32(e,f.data.length);w32(e,f.data.length);w16(e,nm.length);w16(e,0);w16(e,0);w16(e,0);w16(e,0);w32(e,0);w32(e,off);cd.push(new Uint8Array(e),nm);off+=h.length+nm.length+f.data.length});
+    const cs=cd.reduce((a,p)=>a+p.length,0),end=[];w32(end,0x06054b50);w16(end,0);w16(end,0);w16(end,files.length);w16(end,files.length);w32(end,cs);w32(end,off);w16(end,0);
+    return new Blob(parts.concat(cd,[new Uint8Array(end)]),{type:'application/zip'})}
+  return{teacherPdf,zip}})();
+function pdfGroups(D,f){const act=D.teachers.filter(t=>isOn(t.active)),out=[];
+  D.teachers.filter(t=>!f.t||t.id===f.t).forEach(t=>{const mine=D.bookings.filter(b=>b.teacherId===t.id&&(!f.d||b.date===f.d)&&(!f.st||b.status===f.st)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    const cl=clsOf(t),tt=cl.length===1?forCls(t,cl[0],D.settings):t,sl=f.empty?slotsFor(tt,durFor(t,false),cl.length===1?dayFor(act,catOf(t),cl[0]):'' ):[];
+    let dates=[...new Set(sl.map(x=>x.date).concat(mine.map(b=>b.date)))].sort();if(f.d)dates=dates.filter(d=>d===f.d);
+    const gs=dates.map(date=>{const day=mine.filter(b=>b.date===date),rows=[],times=new Set();
+      sl.filter(x=>x.date===date).forEach(x=>{times.add(x.time);const bs=day.filter(b=>b.time===x.time);if(bs.length)bs.forEach(b=>rows.push(b));else rows.push({time:x.time,end:x.end,empty:true})});
+      day.filter(b=>!times.has(b.time)).forEach(b=>rows.push(b));rows.sort((a,b)=>a.time.localeCompare(b.time));return{date,rows}}).filter(g=>g.rows.length);
+    if(gs.length)out.push({t,gs})});return out}
+const safeName=s=>String(s).replace(/[^\p{L}\p{N} .\-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Guru';
+function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+function exportPdfPerGuru(){const D=A.D,gr=pdfGroups(D,X);if(!gr.length)throw new Error('Tidak ada jadwal yang cocok dengan filter ini.');
+  const sub=D.settings.subtitle||'',files=[],used=new Set();
+  gr.forEach(g=>{let nm=safeName('PTI - '+g.t.name),k=2;while(used.has(nm.toLowerCase()))nm=safeName('PTI - '+g.t.name)+' '+k++;used.add(nm.toLowerCase());files.push({name:nm+'.pdf',data:PDFX.teacherPdf(g.t,g.gs,sub)})});
+  if(files.length===1){dlBlob(new Blob([files[0].data],{type:'application/pdf'}),files[0].name);return files.length}
+  dlBlob(PDFX.zip(files),'PDF per guru'+(X.d?' - '+X.d:'')+'.zip');return files.length}
 
 /* ---- Tab: pengaturan ---- */
 function renderAS(){const s=A.D.settings;$('#a-s').innerHTML=`<div class="card" style="max-width:820px"><h2>Pengaturan</h2><p class="sub">Teks yang tampil untuk orang tua, dan buka/tutup pendaftaran.</p>
