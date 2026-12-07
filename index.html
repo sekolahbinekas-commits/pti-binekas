@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+@media print{.noprint,.demo{display:none!important}body{background:#fff}}
 /* VOICE  warm, tidy school front office
    IDEA   the sign-up sheet taped to the classroom door, one row per time slot
    PICTURE the booking sheet itself: teacher cards, then a grid of time slots
@@ -143,6 +144,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <div class="demo" id="demo" hidden><b>Mode demo</b><span>Lihat:</span><a href="#booking" id="dmP">Halaman orang tua</a><a href="#admin" id="dmA">Halaman admin</a><span>· Login admin demo: <b>admin@contoh.com</b> / <b>binekas123</b></span><button id="resetDemo">Reset data demo</button></div>
 
 <!-- ================= HALAMAN ORANG TUA ================= -->
+<div id="G" hidden style="max-width:780px;margin:0 auto;padding:16px"></div>
 <div id="P" hidden>
 <header><div class="hin">
   <span class="logo"><img src="data:image/webp;base64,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" alt="Sekolah Dasar Binekas"></span><br>
@@ -153,9 +155,22 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </div></header>
 <main>
 <section id="v-booking">
-  <ol class="steps"><li>Guru</li><li>Jadwal</li><li>Data</li><li>Selesai</li></ol>
+  <ol class="steps"><li>Data</li><li>Guru</li><li>Jadwal</li><li>Konfirmasi</li><li>Selesai</li></ol>
   <div class="card">
     <div id="closed" hidden><h2>Pendaftaran sedang ditutup</h2><p class="sub" style="margin:0">Pendaftaran PTI belum dibuka atau sudah ditutup. Silakan hubungi sekolah.</p></div>
+    <div class="pane" data-step="0" hidden>
+      <h2>Isi data Anda dulu</h2><p class="sub">Cukup sekali. Setelah ini pilih guru dan jadwal yang tersedia untuk kelas anak Anda.</p>
+      <div class="note row between" id="savedNote" hidden style="white-space:normal"><span>Data terisi dari pendaftaran sebelumnya: <b id="savedWho"></b></span><span class="row" style="gap:0"><button type="button" class="link" id="otherChild">Isi untuk anak lain</button><button type="button" class="link red" id="forget">Bukan saya</button></span></div>
+      <form id="fId" novalidate>
+        <div class="grid2">
+          <label class="f"><span>Nama orang tua/wali <i>*</i></span><input type="text" id="pName" autocomplete="name"></label>
+          <label class="f"><span>Email <i>*</i></span><input type="email" id="pEmail" autocomplete="email" placeholder="nama@contoh.com"></label>
+          <label class="f"><span>Nama anak <i>*</i></span><input type="text" id="sName"></label>
+          <label class="f"><span>Kelas <i>*</i></span><select id="sClass"></select></label>
+        </div>
+        <div class="actions"><span></span><button class="btn" id="toGuru">Lanjut pilih guru</button></div>
+      </form>
+    </div>
     <div class="pane" data-step="1" hidden>
       <h2>Mau bertemu siapa?</h2><p class="sub" id="catSub">Pilih kelas anak dulu.</p>
       <div id="kidBox"></div>
@@ -172,15 +187,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     </div>
     <div class="pane" data-step="3" hidden>
       <div class="pick" id="pickS"></div>
-      <h2>Data orang tua dan anak</h2><p class="sub">Konfirmasi jadwal dikirim ke email Anda.</p>
-      <div class="note row between" id="savedNote" hidden style="white-space:normal"><span>Data terisi dari pendaftaran sebelumnya: <b id="savedWho"></b></span><span class="row" style="gap:0"><button type="button" class="link" id="otherChild">Isi untuk anak lain</button><button type="button" class="link red" id="forget">Bukan saya</button></span></div>
+      <h2>Konfirmasi pendaftaran</h2><p class="sub">Konfirmasi jadwal dikirim ke email Anda.</p><div class="note row between" id="idSum" style="white-space:normal"></div>
       <form id="fData" novalidate>
-        <div class="grid2">
-          <label class="f"><span>Nama orang tua/wali <i>*</i></span><input type="text" id="pName" autocomplete="name"></label>
-          <label class="f"><span>Email <i>*</i></span><input type="email" id="pEmail" autocomplete="email" placeholder="nama@contoh.com"></label>
-          <label class="f"><span>Nama anak <i>*</i></span><input type="text" id="sName"></label>
-          <label class="f"><span>Kelas <i>*</i></span><select id="sClass"></select></label>
-        </div>
         <div class="f"><span>Mode pertemuan</span>
           <div class="seg"><label><input type="radio" name="mode" value="Tatap muka" checked> <span>Tatap muka di sekolah<small class="mnote"></small></span></label><label><input type="radio" name="mode" value="Online"> <span>Online (video call)<small class="mnote"></small></span></label></div><p class="hint" id="modeHint" hidden></p></div>
         <label class="f"><span>Hal yang ingin dibahas</span><textarea id="pTopic" placeholder="Contoh: perkembangan di kelas, kebiasaan belajar, persiapan ujian…"></textarea></label>
@@ -222,8 +230,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   </div>
   <div id="dash" hidden>
     <div class="share" id="shareBox"></div>
-    <div class="tabs" id="atabs" style="margin-bottom:14px"><button class="chip on" data-a="b">Jadwal &amp; booking</button><button class="chip" data-a="g">Guru</button><button class="chip" data-a="x">Ekspor &amp; arsip</button><button class="chip" data-a="s">Pengaturan</button><button class="chip" data-a="u">Akun admin</button></div>
-    <div id="a-b"></div><div id="a-g" hidden></div><div id="a-x" hidden></div><div id="a-s" hidden></div><div id="a-u" hidden></div>
+    <div class="tabs" id="atabs" style="margin-bottom:14px"><button class="chip on" data-a="b">Jadwal &amp; booking</button><button class="chip" data-a="g">Guru</button><button class="chip" data-a="k">Per kelas</button><button class="chip" data-a="l">Link guru</button><button class="chip" data-a="x">Ekspor &amp; arsip</button><button class="chip" data-a="s">Pengaturan</button><button class="chip" data-a="u">Akun admin</button></div>
+    <div id="a-b"></div><div id="a-g" hidden></div><div id="a-k" hidden></div><div id="a-l" hidden></div><div id="a-x" hidden></div><div id="a-s" hidden></div><div id="a-u" hidden></div>
   </div>
 </main>
 </div>
@@ -263,6 +271,12 @@ function slotsFor(t,dur,only){const out=[];let ds=String(t.dates||'').split(',')
   const s=toMin(t.start||'08:00'),e=toMin(t.end||'12:00'),d=+dur||+t.duration||15,g=+t.gap||0;if(d<5)return out;
   const bs=t.breakStart&&t.breakEnd?toMin(t.breakStart):-1,be=bs>=0?toMin(t.breakEnd):-1;
   for(const date of ds)for(let m=s;m+d<=e;m+=d+g){if(bs>=0&&m<be&&m+d>bs){m=be-d-g;continue}out.push({date,time:fromMin(m),end:fromMin(m+d)})}return out}
+
+/* ---------- Pengaturan per kelas ---------- */
+const cfgAll=s=>{try{const o=JSON.parse((s&&s.classCfg)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}};
+const forCls=(t,cls,s)=>{const c=cfgAll(s)[cls];if(!c)return t;const r={...t},ok=v=>/^\d{2}:\d{2}$/.test(v||'');
+  if(ok(c.start))r.start=c.start;if(ok(c.end))r.end=c.end;if(c.gap!==undefined&&c.gap!=='')r.gap=String(+c.gap||0);
+  if(c.nb){r.breakStart='';r.breakEnd=''}else if(ok(c.bs)&&ok(c.be)){r.breakStart=c.bs;r.breakEnd=c.be}return r};
 
 /* ---------- Aturan hari & durasi PTI ---------- */
 const MUN=10;/* menit munakosyah di akhir sesi wali kelas */
@@ -313,7 +327,7 @@ const Mock=(()=>{
     const ppi=p.ppi!==undefined?(p.ppi==='Ya'||p.ppi===true):(old?old.ppi==='Ya':false);
     const dur=old?toMin(old.end)-toMin(old.time):durFor(t,ppi);
     const only=admin?'':dayFor(act(),catOf(t),p.studentClass);
-    const s=slotsFor(t,dur,only).find(x=>x.date===p.date&&x.time===p.time);if(!s)throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
+    const s=slotsFor(forCls(t,p.studentClass,db.settings),dur,only).find(x=>x.date===p.date&&x.time===p.time);if(!s)throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
     if(clash(t.id,s.date,s.time,s.end,code))throw new Error(admin?'Jam ini sudah dipakai booking lain.':'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
     if(!admin){const dup=db.bookings.find(b=>b.status==='Aktif'&&b.teacherId===t.id&&b.email===em&&b.studentName.trim().toLowerCase()===sn.toLowerCase());if(dup)throw new Error('Anda sudah punya jadwal dengan guru ini (kode '+dup.code+'). Batalkan dulu di menu Cek / batalkan jika ingin ganti jam.')}
     const b={code:old?old.code:newCode(),teacherId:t.id,teacherName:t.name,room:t.room||'',date:s.date,time:s.time,end:s.end,parentName:pn,studentName:sn,studentClass:p.studentClass,email:em,mode:modeFor(t,p.mode),topic:String(p.topic||'').trim(),status:'Aktif',ppi:ppi?'Ya':'',createdAt:old?old.createdAt:now(),updatedAt:old?now():''};
@@ -329,7 +343,7 @@ const Mock=(()=>{
     cancelBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return cp(b)},
     adminLogin(e,p){e=String(e||'').trim().toLowerCase();if(db.admins[e]!==p)throw new Error('Email atau password salah.');const t=Math.random().toString(36).slice(2)+Date.now();db.tokens[t]=e;save();return{token:t,email:e}},
     adminLogout(t){delete db.tokens[t];save();return true},
-    adminData(t){const me=auth(t);return cp({me,admins:Object.keys(db.admins).sort(),parentUrl:'',adminUrl:'',settings:db.settings,teachers:db.teachers,bookings:db.bookings,waitlist:db.waitlist||[]})},
+    adminData(t){const me=auth(t);return cp({tkeys:Object.fromEntries(db.teachers.map(x=>[x.id,'demo'+x.id])),me,admins:Object.keys(db.admins).sort(),parentUrl:'',adminUrl:'',settings:db.settings,teachers:db.teachers,bookings:db.bookings,waitlist:db.waitlist||[]})},
     adminSaveTeacher(tk,t){auth(tk);if(!String(t.name||'').trim())throw new Error('Nama guru wajib diisi.');
       if(!t.id){t.id='G'+Date.now().toString(36).toUpperCase();db.teachers.push(t)}else{const i=db.teachers.findIndex(x=>x.id===t.id);if(i<0)throw new Error('Guru tidak ditemukan.');db.teachers[i]=t}
       db.bookings.forEach(b=>{if(b.teacherId===t.id){b.teacherName=t.name;b.room=t.room}});save();return true},
@@ -338,6 +352,7 @@ const Mock=(()=>{
     adminCancelBooking(tk,c){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return true},
     adminSendReminder(tk,codes){auth(tk);return db.bookings.filter(b=>codes.includes(b.code)&&b.status==='Aktif').length},
     joinWaitlist(p){db.waitlist=db.waitlist||[];if(!okEmail(p.email)||!p.parentName||!p.studentName)throw new Error('Lengkapi data.');if(db.waitlist.some(w=>w.status==='Menunggu'&&w.teacherId===p.teacherId&&w.email===p.email&&w.studentName===p.studentName))return{ok:true,already:true};db.waitlist.push({id:'W'+Date.now(),teacherId:p.teacherId,studentClass:p.studentClass,parentName:p.parentName,studentName:p.studentName,email:p.email,createdAt:now(),status:'Menunggu'});save();return{ok:true}},
+    teacherSchedule(id,key){const t=db.teachers.find(x=>x.id===id);if(!t||key!=='demo'+id)throw new Error('Link guru tidak valid.');return cp({title:db.settings.title,subtitle:db.settings.subtitle,teacher:{name:t.name,unit:t.unit,kelas:t.kelas,room:t.room},bookings:db.bookings.filter(b=>b.status==='Aktif'&&b.teacherId===id).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))})},
     adminSetAttend(tk,c,v){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.attend=v;save();return true},
     adminSendTeacherSummary(tk,d){auth(tk);return db.teachers.filter(t=>t.email&&db.bookings.some(b=>b.status==='Aktif'&&b.date===d&&b.teacherId===t.id)).length},
     adminNewProject(tk,t,s,dt){auth(tk);db.waitlist=[];const nb=db.bookings.length,nt=dt?db.teachers.length:0;db.bookings=[];if(dt)db.teachers=[];if(t)db.settings.title=t;if(s!=null)db.settings.subtitle=s;save();return{bookings:nb,teachers:nt}},
@@ -345,7 +360,7 @@ const Mock=(()=>{
     adminSaveAdmin(tk,e,p){auth(tk);e=String(e||'').trim().toLowerCase();if(!okEmail(e))throw new Error('Format email admin belum benar.');if(String(p||'').length<8)throw new Error('Password minimal 8 karakter.');db.admins[e]=p;save();return true},
     adminDeleteAdmin(tk,e){const me=auth(tk);if(e===me)throw new Error('Tidak bisa menghapus akun yang sedang dipakai.');delete db.admins[e];save();return true},
     requestReschedule(c,e,d,h,n){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');if(b.status!=='Aktif')throw new Error('Booking ini sudah dibatalkan.');if(b.reqDate)throw new Error('Masih ada permintaan pindah yang menunggu admin.');
-      const t=db.teachers.find(x=>x.id===b.teacherId);const s=t&&slotsFor(t,toMin(b.end)-toMin(b.time),dayFor(act(),catOf(t),b.studentClass)).find(x=>x.date===d&&x.time===h);if(!s)throw new Error('Jam tersebut tidak tersedia.');if(s.date===b.date&&s.time===b.time)throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
+      const t=db.teachers.find(x=>x.id===b.teacherId);const s=t&&slotsFor(forCls(t,b.studentClass,db.settings),toMin(b.end)-toMin(b.time),dayFor(act(),catOf(t),b.studentClass)).find(x=>x.date===d&&x.time===h);if(!s)throw new Error('Jam tersebut tidak tersedia.');if(s.date===b.date&&s.time===b.time)throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
       if(clash(t.id,s.date,s.time,s.end,b.code))throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');Object.assign(b,{reqDate:s.date,reqTime:s.time,reqEnd:s.end,reqNote:String(n||'').trim(),reqAt:now()});save();return cp(b)},
     cancelRequest(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');clr(b);save();return cp(b)},
     adminResolveRequest(tk,c,ok){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b||!b.reqDate)throw new Error('Permintaan tidak ditemukan atau sudah diproses.');
@@ -376,21 +391,21 @@ function gcal(b){const d=b.date.replace(/-/g,'');const q=new URLSearchParams({ac
 function detail(b){return `<dl class="det"><dt>Guru</dt><dd>${esc(b.teacherName)}</dd><dt>Hari</dt><dd>${esc(fmtDate(b.date))}</dd><dt>Jam</dt><dd>${esc(b.time)}–${esc(b.end)} WIB</dd>${b.ppi==='Ya'?'<dt>PPI</dt><dd>Tambah 15 menit di ruangan lain (total 45 menit)</dd>':''}${b.munTime?`<dt>Rincian</dt><dd>Homeroom ${esc(b.time)}–${esc(b.munTime)}, munaqosyah ${esc(b.munTime)}–${esc(b.end)}${b.munName?' ('+esc(b.munName)+')':''}</dd>`:''}<dt>Tempat</dt><dd>${esc(b.mode==='Online'?'Online (link dikirim guru)':(b.room||'Di sekolah'))}</dd><dt>Anak</dt><dd>${esc(b.studentName)} · ${esc(b.studentClass)}</dd><dt>Orang tua</dt><dd>${esc(b.parentName)}</dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.topic?`<dt>Topik</dt><dd>${esc(b.topic)}</dd>`:''}</dl>`}
 function tHead(t,extra){return `<span class="av">${esc(initials(t.name))}</span><span class="tinfo"><b>${esc(t.name)}</b><small>${esc(extra)}</small></span>`}
 
-const PAGE=(()=>{const s=typeof SRV_PAGE==='string'?SRV_PAGE:'';if(s==='admin'||s==='parent')return()=>s;return()=>location.hash==='#admin'?'admin':'parent'})();
+const PAGE=(()=>{const s=typeof SRV_PAGE==='string'?SRV_PAGE:'';if(location.hash.indexOf('#guru=')===0)return()=>'guru';if(s==='admin'||s==='parent')return()=>s;return()=>location.hash==='#admin'?'admin':location.hash.indexOf('#guru=')===0?'guru':'parent'})();
 
 /* =================================================================
    HALAMAN ORANG TUA
    ================================================================= */
-const S={prof:null,settings:{},teachers:[],taken:new Set(),busy:null,ppi:false,cat:'',unit:'',kc:'',tid:'',date:'',time:'',step:1,last:null,cek:null,loaded:false};
+const S={prof:null,settings:{},teachers:[],taken:new Set(),busy:null,ppi:false,cat:'',unit:'',kc:'',tid:'',date:'',time:'',step:0,last:null,cek:null,loaded:false};
 const T=()=>S.teachers.find(t=>t.id===S.tid);
 async function loadPublic(){const d=await api('getPublicData');S.settings=d.settings||{};S.teachers=d.teachers||[];S.taken=new Set(d.taken||[]);S.busy=d.busy||null;S.loaded=true;renderHead()}
 function renderHead(){const s=S.settings;$('#hTitle').textContent=s.title||'Pendaftaran PTI';$('#hSub').textContent=s.subtitle||'';$('#hInfo').textContent=s.info?s.info.split('\n').slice(0,3).join('\n'):'';$('#hInfo').style.whiteSpace='pre-line';document.title=s.title||'Pendaftaran PTI';
   const open=isOn(s.open);$('#closed').hidden=open;$('#v-booking .steps').hidden=!open;if(!open)$$('#v-booking .pane').forEach(p=>p.hidden=true)}
-function go(n){S.step=n;if(!isOn(S.settings.open))return;$$('#v-booking .pane').forEach(p=>p.hidden=+p.dataset.step!==n);
-  $$('.steps li').forEach((li,i)=>{li.classList.toggle('on',i+1===n);li.classList.toggle('done',i+1<n)});
-  if(n===1)renderTeachers();if(n===2)renderSlots();if(n===3)renderForm();if(n===4)renderDone();window.scrollTo({top:0,behavior:'smooth'})}
+function go(n){if(n>=1&&n<4&&!S.kc)n=0;S.step=n;if(!isOn(S.settings.open))return;$$('#v-booking .pane').forEach(p=>p.hidden=+p.dataset.step!==n);
+  $$('.steps li').forEach((li,i)=>{li.classList.toggle('on',i===n);li.classList.toggle('done',i<n)});
+  if(n===0)renderId();if(n===1)renderTeachers();if(n===2)renderSlots();if(n===3)renderForm();if(n===4)renderDone();window.scrollTo({top:0,behavior:'smooth'})}
 const isBusy=(tid,d,s,e)=>S.busy?S.busy.some(x=>x[0]===tid&&x[1]===d&&x[2]<toMin(e)&&toMin(s)<x[3]):S.taken.has(key(tid,d,s));
-const pSlots=t=>slotsFor(t,durFor(t,S.ppi),dayFor(S.teachers,catOf(t),S.kc));
+const pSlots=t=>slotsFor(forCls(t,S.kc,S.settings),durFor(t,S.ppi),dayFor(S.teachers,catOf(t),S.kc));
 const freeCount=t=>pSlots(t).filter(s=>!isBusy(t.id,s.date,s.time,s.end)).length;
 const PK='pti-binekas-ortu';
 function loadProf(){try{const p=JSON.parse(localStorage.getItem(PK));return p&&p.email?p:null}catch(e){return null}}
@@ -400,7 +415,7 @@ const CATD={kelas:'Homeroom + Munaqosyah 30 menit',bidang:'Sport, Music, English
 function renderTeachers(){
   const cls=clsSort([...new Set(S.teachers.filter(t=>catOf(t)!=='tasmi').flatMap(clsOf))]);
   if(S.kc&&!cls.includes(S.kc))S.kc='';if(!S.kc&&cls.includes(childClass()))S.kc=childClass();
-  $('#kidBox').innerHTML=cls.length?`<div class="lvl2" style="margin-top:6px"><span>Kelas anak</span><div class="row">${cls.map(c=>`<button class="chip ${S.kc===c?'on':''}" data-k="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`:'';
+  $('#kidBox').innerHTML=S.kc?`<div class="note row between" style="white-space:normal"><span>Kelas anak: <b>${esc(S.kc)}</b>${S.idn?' · '+esc(S.idn):''}</span><button type="button" class="link" data-go="0">Ubah data</button></div>`:''
   const cats=['kelas','bidang'].filter(c=>S.kc&&S.teachers.some(t=>catOf(t)===c&&teachesC(t,S.kc)));
   if(!cats.includes(S.cat))S.cat=cats.length===1?cats[0]:'';
   $('#catSub').textContent=!cls.length?'Belum ada jadwal guru yang dibuka.':!S.kc?'Pilih kelas anak dulu.':(cats.length>1&&!S.cat)?'Mau bertemu Homeroom Teacher atau Subject Teachers?':S.cat==='bidang'?'Pilih pelajaran, lalu pilih gurunya.':'Pilih Homeroom Teacher, lalu pilih jadwalnya.';
@@ -424,12 +439,15 @@ function renderSlots(){const t=T();if(!t)return go(1);const sl=pSlots(t);const d
   $('#toData').disabled=!S.time||!selSlot()||isBusy(t.id,S.date,S.time,selSlot().end)}
 const selSlot=()=>{const t=T();return t&&pSlots(t).find(s=>s.date===S.date&&s.time===S.time)};
 function renderForm(){const t=T(),s=selSlot();if(!t||!s)return go(2);
-  const P=S.prof;if(P){[['#pName','parentName'],['#pEmail','email'],['#sName','studentName']].forEach(([id,k])=>{if(!$(id).value)$(id).value=P[k]||''});if(P.mode&&modesOf(t)==='both'){const r=$(`input[name=mode][value="${P.mode}"]`);if(r)r.checked=true}}
-  $('#savedNote').hidden=!P;if(P)$('#savedWho').textContent=P.parentName+' · '+P.studentName+(P.studentClass?' ('+P.studentClass+')':'');
+  const P=S.prof;if(P&&P.mode&&modesOf(t)==='both'){const r=$(`input[name=mode][value="${P.mode}"]`);if(r)r.checked=true}
+  $('#idSum').innerHTML=`<span><b>${esc($('#pName').value)}</b> · ${esc($('#sName').value)} (${esc($('#sClass').value)}) · ${esc($('#pEmail').value)}</span><button type="button" class="link" data-go="0">Ubah data</button>`;
   $('#pickS').innerHTML=tHead(t,fmtDate(s.date)+' · '+s.time+'–'+s.end+' WIB')+'<button class="link" data-go="2">Ubah</button>';
   const md=modesOf(t);$$('input[name=mode]').forEach(r=>{const off=(md==='online'&&r.value!=='Online')||(md==='offline'&&r.value!=='Tatap muka');r.disabled=off;r.closest('label').querySelector('.mnote').textContent=off?'Tidak tersedia untuk guru ini':'';if(md!=='both')r.checked=!off});
-  $('#modeHint').hidden=md==='both';$('#modeHint').textContent=md==='online'?t.name+' hanya menerima PTI secara online. Link video call akan dikirim guru lewat email.':t.name+' hanya menerima PTI tatap muka di sekolah.';
-  const cl=S.kc?[S.kc]:(clsOf(t).length?clsOf(t):ALLC),cur=cl.length===1?cl[0]:[$('#sClass').value,childClass(),S.kc].find(c=>c&&cl.includes(c))||'';$('#sClass').innerHTML='<option value="">Silakan pilih</option>'+cl.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}
+  $('#modeHint').hidden=md==='both';$('#modeHint').textContent=md==='online'?t.name+' hanya menerima PTI secara online. Link video call akan dikirim guru lewat email.':t.name+' hanya menerima PTI tatap muka di sekolah.'}
+function renderId(){const P=S.prof;if(P){[['#pName','parentName'],['#pEmail','email'],['#sName','studentName']].forEach(([id,k])=>{if(!$(id).value)$(id).value=P[k]||''})}
+  const cls=clsSort([...new Set(S.teachers.filter(t=>catOf(t)!=='tasmi').flatMap(clsOf))]),cur=[$('#sClass').value,S.kc,childClass()].find(c=>c&&cls.includes(c))||'';
+  $('#sClass').innerHTML='<option value="">Silakan pilih</option>'+cls.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+  $('#savedNote').hidden=!P;if(P)$('#savedWho').textContent=P.parentName+' · '+P.studentName+(P.studentClass?' ('+P.studentClass+')':'')}
 function nextLinks(b){const cc=b.studentClass,bt=S.teachers.find(t=>t.id===b.teacherId),bc=bt?catOf(bt):'';const out=[];
   if(bc!=='kelas'&&S.teachers.some(t=>catOf(t)==='kelas'&&teachesC(t,cc)))out.push(`<button class="chip" data-next="kelas|">Homeroom Teacher &amp; Munaqosyah ${esc(cc)}</button>`);
   if(S.teachers.some(t=>catOf(t)==='bidang'&&t.id!==b.teacherId&&teachesC(t,cc)))out.push(`<button class="chip" data-next="bidang|">Subject Teachers${bc==='bidang'?' lain':''}</button>`);
@@ -448,10 +466,13 @@ $('#tlist').onclick=e=>{const w=e.target.closest('[data-w]');if(w)return openWai
 $('#dates').onclick=e=>{const b=e.target.closest('[data-d]');if(b){S.date=b.dataset.d;S.time='';renderSlots()}};
 $('#slots').onclick=e=>{const b=e.target.closest('[data-h]');if(b&&!b.disabled){S.time=b.dataset.h;renderSlots()}};
 $('#toData').onclick=()=>go(3);
+$('#fId').onsubmit=e=>{e.preventDefault();const n=$('#pName').value.trim(),m=$('#pEmail').value.trim(),c=$('#sName').value.trim(),k=$('#sClass').value;
+  if(!n)return toast('Isi nama orang tua dulu',1),$('#pName').focus();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Email belum benar',1),$('#pEmail').focus();if(!c)return toast('Isi nama anak dulu',1),$('#sName').focus();if(!k)return toast('Pilih kelas anak dulu',1),$('#sClass').focus();
+  if(S.kc!==k){S.cat='';S.unit='';S.tid='';S.time='';S.date=''}S.kc=k;S.idn=c;go(1)};
 $('#v-booking').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(+g.dataset.go)}
-  if(e.target.id==='again'){S.tid='';S.time='';S.date='';go(1)}
+  if(e.target.id==='again'){S.tid='';S.time='';S.date='';go(0)}
   const nx=e.target.closest('[data-next]');if(nx){const[c,id]=nx.dataset.next.split('|');S.cat=c;S.kc=childClass();S.time='';S.date='';if(id){S.tid=id;go(2)}else go(1)}
-  if(e.target.id==='otherChild'){$('#sName').value='';$('#sClass').value='';$('#sName').focus()}
+  if(e.target.id==='otherChild'){$('#sName').value='';$('#sClass').value='';S.kc='';S.tid='';S.time='';S.date='';$('#sName').focus()}
   if(e.target.id==='forget'){saveProf(null);['#pName','#pEmail','#sName','#sClass'].forEach(x=>$(x).value='');$('#savedNote').hidden=true;$('#pName').focus()}
   if(e.target.id==='cpCode')copy(S.last.code,'Kode disalin')});
 $('#fData').onsubmit=async e=>{e.preventDefault();const t=T(),s=selSlot();if(!t||!s)return go(2);
@@ -475,7 +496,7 @@ function renderCek(){const b=S.cek;if(!b){$('#cekRes').innerHTML='';return}const
   $('#cekRes').innerHTML=`<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="row between"><span class="code" style="font-size:26px">${esc(b.code)}</span><span class="badge ${on?'':'x'}">${esc(b.status)}</span></div>${detail(b)}${act}`}
 function reqPicker(b){const t=S.teachers.find(x=>x.id===b.teacherId);
   if(!t)return `<p class="warn">Jadwal guru ini sedang tidak dibuka online. Silakan hubungi admin untuk pindah jadwal.</p>${contactHtml()}<div class="row"><button class="btn ghost" id="rqb">Kembali</button></div>`;
-  const sl=slotsFor(t,toMin(b.end)-toMin(b.time),dayFor(S.teachers,catOf(t),b.studentClass)),ds=[...new Set(sl.map(x=>x.date))],busyK=x=>isBusy(t.id,x.date,x.time,x.end);
+  const sl=slotsFor(forCls(t,b.studentClass,S.settings),toMin(b.end)-toMin(b.time),dayFor(S.teachers,catOf(t),b.studentClass)),ds=[...new Set(sl.map(x=>x.date))],busyK=x=>isBusy(t.id,x.date,x.time,x.end);
   const fr=d=>sl.filter(x=>x.date===d&&!busyK(x)).length;if(!ds.includes(C.date))C.date=ds.find(fr)||ds[0]||'';
   const day=sl.filter(x=>x.date===C.date);
   return `<div class="card" style="background:var(--soft);border:0"><h3>Ajukan pindah jadwal</h3><p class="sub">Pilih jam baru dengan ${esc(t.name)}. Jam ini akan ditahan untuk Anda, dan <b>admin yang memutuskan</b>. Jadwal lama tetap berlaku sampai disetujui.</p>
@@ -523,10 +544,10 @@ $('#fLogin').onsubmit=async e=>{e.preventDefault();const btn=$('#fLogin button')
 $('#logout').onclick=()=>logout(false);
 async function reload(){await loadAdmin()}
 
-function renderAdmin(){$$('#atabs [data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===A.tab));['b','g','x','s','u'].forEach(k=>$('#a-'+k).hidden=k!==A.tab);
+function renderAdmin(){$$('#atabs [data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===A.tab));['b','g','k','l','x','s','u'].forEach(k=>$('#a-'+k).hidden=k!==A.tab);
   const D=A.D;$('#shareBox').innerHTML=D.parentUrl?`<b>Link untuk orang tua</b><code>${esc(D.parentUrl)}</code><button class="btn sm" data-cp="${esc(D.parentUrl)}">Salin link</button>`
     :`<b>Link untuk orang tua</b><span class="muted" style="flex:1">Muncul di sini setelah aplikasi dipasang sebagai Web App. Di demo, buka "Halaman orang tua" di bar kuning.</span>`;
-  ({b:renderAB,g:renderAG,x:renderAX,s:renderAS,u:renderAU})[A.tab]()}
+  ({b:renderAB,g:renderAG,k:renderAK,l:renderAL,x:renderAX,s:renderAS,u:renderAU})[A.tab]()}
 $('#shareBox').onclick=e=>{const b=e.target.closest('[data-cp]');if(b)copy(b.dataset.cp,'Link disalin — tinggal kirim ke orang tua')};
 $('#atabs').onclick=e=>{const b=e.target.closest('[data-a]');if(b){A.tab=b.dataset.a;A.tedit=null;A.bedit=null;renderAdmin()}};
 
@@ -586,7 +607,7 @@ $('#a-b').addEventListener('click',async e=>{const id=e.target.id,D=A.D;
 /* ---- Form tambah/ubah booking oleh admin ---- */
 function readBEdit(){const b=A.bedit;Object.assign(b,{teacherId:$('#bt').value,date:$('#bd').value,time:$('#bh').value,parentName:$('#bp').value,email:$('#bm').value,studentName:$('#bs').value,studentClass:$('#bc').value,ppi:$('#bppi')&&$('#bppi').checked?'Ya':'',mode:$('#bmo').value,topic:$('#bto').value})}
 function renderBEdit(){const b=A.bedit,D=A.D;const t=D.teachers.find(x=>x.id===b.teacherId);
-  const sl=t?slotsFor(t):[];const ds=[...new Set(sl.map(s=>s.date))];if(t&&!ds.includes(b.date))b.date=ds[0]||'';
+  const sl=t?slotsFor(forCls(t,b.studentClass,A.D.settings)):[];const ds=[...new Set(sl.map(s=>s.date))];if(t&&!ds.includes(b.date))b.date=ds[0]||'';
   const used=new Set();D.bookings.filter(x=>x.status==='Aktif'&&x.code!==b.code&&x.teacherId===b.teacherId).forEach(x=>{if(x.date===b.date)used.add(x.time);if(x.reqDate===b.date)used.add(x.reqTime)});
   const day=sl.filter(s=>s.date===b.date);if(b.time&&!day.some(s=>s.time===b.time))b.time='';
   const cl=t&&clsOf(t).length?clsOf(t):ALLC;
@@ -731,6 +752,42 @@ $('#a-s').addEventListener('click',async e=>{if(e.target.id!=='snew')return;
     busy(ev.target,1,'Menghapus…');try{const r=await call('adminNewProject',w.querySelector('#npt').value.trim(),w.querySelector('#nps').value.trim(),w.querySelector('#npg').checked);w.remove();toast(r.bookings+' booking'+(r.teachers?' dan '+r.teachers+' guru':'')+' dihapus. Project baru siap.');await reload()}catch(err){toast(err.message,1);busy(ev.target,0)}}});
 
 /* ---- Tab: akun admin ---- */
+/* ---------- Admin: pengaturan per kelas ---------- */
+function capInfo(D,cls){const cfg=cfgAll(D.settings)[cls]||{},n=+cfg.n||0,act=D.teachers.filter(t=>isOn(t.active));
+  const rows=act.filter(t=>clsOf(t).includes(cls)).map(t=>{const tc=forCls(t,cls,D.settings);const cap=slotsFor(tc,durFor(t,false),dayFor(act,catOf(t),cls)).length;return{name:t.name,cat:catOf(t),cap}});
+  const need=rows.filter(r=>r.cat!=='tasmi');const short=need.filter(r=>r.cap<n);const min=need.length?Math.min(...need.map(r=>r.cap)):0;
+  return{n,ppi:+cfg.ppi||0,short,min,has:need.length}}
+function renderAK(){const D=A.D,C=cfgAll(D.settings);const info=ALLC.map(c=>[c,capInfo(D,c)]);const bad=info.filter(([c,i])=>i.n&&i.short.length);
+  $('#a-k').innerHTML=`<div class="card"><h2>Pengaturan per kelas</h2><p class="sub">Isi jumlah siswa dan PPI tiap kelas, dan (jika perlu) jam khusus kelas itu. Kolom jam yang dikosongkan memakai pengaturan guru. Contoh: Level 1 tanpa istirahat pagi, centang "Tanpa istirahat". Berlaku untuk semua guru yang mengajar kelas itu.</p>
+  ${bad.length?`<div class="warn"><b>${bad.length} kelas slotnya kurang:</b> ${bad.map(([c,i])=>esc(c)+' (kurang '+(i.n-i.min)+' slot)').join(', ')}</div>`:`<p class="hint">${info.some(([c,i])=>i.n)?'Semua kelas yang sudah diisi jumlah siswanya, slotnya cukup.':'Isi jumlah siswa untuk melihat kecukupan slot.'}</p>`}
+  <div style="overflow:auto"><table class="stack" id="kt"><thead><tr><th>Kelas</th><th>Siswa</th><th>PPI</th><th>Mulai</th><th>Selesai</th><th>Jeda (mnt)</th><th>Istirahat</th><th>Tanpa</th><th>Slot</th></tr></thead><tbody>
+  ${info.map(([c,i])=>{const v=C[c]||{};return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td>
+   <td><input type="number" min="0" class="k-n" value="${esc(v.n||'')}" style="width:70px"></td><td><input type="number" min="0" class="k-ppi" value="${esc(v.ppi||'')}" style="width:60px"></td>
+   <td><input type="time" class="k-s" value="${esc(v.start||'')}"></td><td><input type="time" class="k-e" value="${esc(v.end||'')}"></td><td><input type="number" min="0" class="k-g" value="${esc(v.gap===undefined?'':v.gap)}" style="width:64px"></td>
+   <td style="white-space:nowrap"><input type="time" class="k-bs" value="${esc(v.bs||'')}"> – <input type="time" class="k-be" value="${esc(v.be||'')}"></td>
+   <td><input type="checkbox" class="k-nb" ${v.nb?'checked':''}></td>
+   <td>${!i.n?'<span class="muted">–</span>':i.short.length?`<span class="badge x" title="${esc(i.short.map(x=>x.name+': '+x.cap).join(', '))}">${i.min}/${i.n} kurang</span>`:`<span class="badge">${i.min}/${i.n} cukup</span>`}</td></tr>`}).join('')}
+  </tbody></table></div>
+  <p class="hint">Slot = kapasitas terkecil di antara guru yang mengajar kelas itu, dibanding jumlah siswa (termasuk PPI yang dijadwalkan admin). Simpan dulu untuk menghitung ulang.</p>
+  <button class="btn" id="ksave">Simpan pengaturan kelas</button></div>`}
+$('#a-k').addEventListener('click',async e=>{if(e.target.id!=='ksave')return;const o={},bad=[];
+  $$('#kt tbody tr').forEach(tr=>{const c=tr.dataset.c,q=k=>tr.querySelector('.k-'+k),v={};
+    if(q('n').value)v.n=+q('n').value;if(q('ppi').value)v.ppi=+q('ppi').value;if(q('s').value)v.start=q('s').value;if(q('e').value)v.end=q('e').value;if(q('g').value!=='')v.gap=+q('g').value;
+    if(q('nb').checked)v.nb=1;else if(q('bs').value||q('be').value){if(!q('bs').value||!q('be').value||q('be').value<=q('bs').value)bad.push(c);else{v.bs=q('bs').value;v.be=q('be').value}}
+    if(v.start&&v.end&&v.end<=v.start)bad.push(c);if(Object.keys(v).length)o[c]=v});
+  if(bad.length)return toast('Jam belum benar di kelas: '+[...new Set(bad)].join(', '),1);
+  busy(e.target,1,'Menyimpan…');try{await call('adminSaveSettings',{classCfg:JSON.stringify(o)});toast('Pengaturan kelas tersimpan');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}});
+
+/* ---------- Admin: link jadwal guru ---------- */
+const guruBase=()=>(A.D.settings.publicUrl||(location.origin+location.pathname)).replace(/#.*$/,'');
+const guruLink=t=>guruBase()+'#guru='+t.id+'.'+((A.D.tkeys||{})[t.id]||'');
+function renderAL(){const D=A.D;const L=[...D.teachers].filter(t=>catOf(t)!=='tasmi'||true).sort((a,b)=>CATS.indexOf(catOf(a))-CATS.indexOf(catOf(b))||a.name.localeCompare(b.name));
+  $('#a-l').innerHTML=`<div class="card"><h2>Link jadwal guru</h2><p class="sub">Tiap guru punya link pribadi untuk melihat jadwal PTI-nya (nama siswa, kelas, orang tua, mode) tanpa login, dan bisa mencetaknya. Link tidak bisa ditebak. Bagikan lewat WhatsApp ke masing-masing guru.</p>
+  <button class="btn" id="lall">Salin semua (daftar untuk WA)</button>
+  <table class="stack" style="margin-top:12px"><thead><tr><th>Guru</th><th>Kategori</th><th></th></tr></thead><tbody>${L.map(t=>`<tr><td><b>${esc(t.name)}</b>${t.unit?' <span class="muted">'+esc(t.unit)+'</span>':''}</td><td>${esc(CATL[catOf(t)])}</td><td class="acts"><button class="link" data-lc="${esc(t.id)}">Salin link</button> <a class="link" target="_blank" rel="noopener" href="${esc(guruLink(t))}">Buka</a></td></tr>`).join('')}</tbody></table></div>`}
+$('#a-l').addEventListener('click',e=>{const b=e.target.closest('[data-lc]');if(b){const t=A.D.teachers.find(x=>x.id===b.dataset.lc);return copy(guruLink(t),'Link jadwal '+t.name+' disalin')}
+  if(e.target.id==='lall'){const t=[...A.D.teachers].sort((a,b)=>CATS.indexOf(catOf(a))-CATS.indexOf(catOf(b))||a.name.localeCompare(b.name));copy('Link jadwal PTI per guru:\n\n'+t.map(x=>x.name+': '+guruLink(x)).join('\n'),'Semua link disalin')}});
+
 function renderAU(){const D=A.D;$('#a-u').innerHTML=`<div class="card" style="max-width:820px"><h2>Akun admin</h2><p class="sub">Siapa saja yang bisa masuk ke halaman admin.</p>
   <table class="stack"><thead><tr><th>Email</th><th></th></tr></thead><tbody>${D.admins.map(e=>`<tr><td><b>${esc(e)}</b>${e===D.me?' <span class="badge">Anda</span>':''}</td><td class="acts">${e===D.me?'':`<button class="link red" data-ux="${esc(e)}">Hapus</button>`}</td></tr>`).join('')}</tbody></table></div>
   <div class="card" style="max-width:820px"><h3>Tambah admin</h3><div class="grid2"><label class="f"><span>Email</span><input type="email" id="ue" placeholder="guru@contoh.com"></label><label class="f"><span>Password</span><input type="password" id="up" placeholder="Minimal 8 karakter" autocomplete="new-password"></label></div>
@@ -746,10 +803,18 @@ $('#a-u').addEventListener('click',async e=>{const id=e.target.id;
    START
    ================================================================= */
 let parentStarted=false;S.prof=loadProf();
-function start(){const pg=PAGE();$('#P').hidden=pg!=='parent';$('#A').hidden=pg!=='admin';
+async function renderGuru(){const box=$('#G'),h=location.hash.slice(6),i=h.lastIndexOf('.'),id=h.slice(0,i),key=h.slice(i+1);document.title='Jadwal PTI Guru';
+  box.innerHTML='<p class="muted" style="padding:20px">Memuat jadwal…</p>';
+  try{const d=await api('teacherSchedule',id,key),bk=d.bookings||[];const days=[...new Set(bk.map(b=>b.date))];
+    box.innerHTML=`<div class="card"><h2>${esc(d.teacher.name)}</h2><p class="sub">${esc(d.title||'PTI')}${d.subtitle?' · '+esc(d.subtitle):''}${d.teacher.room?' · Ruang '+esc(d.teacher.room):''}</p>
+    <p><b>${bk.length}</b> sesi terjadwal. <button class="btn sm noprint" onclick="window.print()">Cetak</button> <button class="btn sm noprint" id="gref">Muat ulang</button></p>
+    ${days.length?days.map(dt=>`<h3 style="margin:16px 0 6px">${esc(fmtDate(dt))}</h3><table class="stack"><thead><tr><th>Jam</th><th>Siswa</th><th>Orang tua</th><th>Mode</th></tr></thead><tbody>${bk.filter(b=>b.date===dt).map(b=>`<tr><td style="white-space:nowrap"><b>${esc(b.time)}–${esc(b.end)}</b></td><td>${esc(b.studentName)} <span class="muted">(${esc(b.studentClass)})</span>${b.ppi==='Ya'?' <span class="badge">PPI</span>':''}${b.topic?'<br><span class="muted">'+esc(b.topic)+'</span>':''}</td><td>${esc(b.parentName)}</td><td>${esc(b.mode)}</td></tr>`).join('')}</tbody></table>`).join(''):'<p class="muted">Belum ada booking.</p>'}</div>`;
+    $('#gref').onclick=renderGuru}
+  catch(err){box.innerHTML='<div class="card"><h2>Link tidak valid</h2><p class="muted">'+esc(err.message)+' Minta link terbaru ke admin PTI.</p></div>'}}
+function start(){const pg=PAGE();$('#P').hidden=pg!=='parent';$('#A').hidden=pg!=='admin';$('#G').hidden=pg!=='guru';if(pg==='guru'){$('#demo').hidden=true;return renderGuru()}
   $('#dmP').classList.toggle('on',pg==='parent');$('#dmA').classList.toggle('on',pg==='admin');
-  if(pg==='parent'){routeParent();if(!parentStarted){parentStarted=true;loadPublic().then(()=>go(1)).catch(err=>{$('#tlist').innerHTML='<p class="warn"></p>';$('#tlist .warn').textContent='Gagal memuat jadwal: '+err.message;$$('#v-booking .pane')[0].hidden=false})}
-    else loadPublic().then(()=>go(S.step===4?4:1)).catch(()=>{})}
+  if(pg==='parent'){routeParent();if(!parentStarted){parentStarted=true;loadPublic().then(()=>go(0)).catch(err=>{$('#tlist').innerHTML='<p class="warn"></p>';$('#tlist .warn').textContent='Gagal memuat jadwal: '+err.message;$$('#v-booking .pane')[0].hidden=false})}
+    else loadPublic().then(()=>go(S.step===4?4:(S.step||0))).catch(()=>{})}
   else{document.title='Admin PTI';if(!A.tok){try{const t=sessionStorage.getItem('ptiTok');if(t){A.tok=t;loadAdmin().catch(()=>{})}}catch(x){}}}}
 window.addEventListener('hashchange',start);
 if(!LIVE){$('#demo').hidden=false;$('#resetDemo').onclick=async()=>{if(!await ask('Kembalikan data demo ke awal?','Reset'))return;Mock.resetDemo();S.tid='';S.time='';S.date='';logout(true);await loadPublic();go(1);toast('Data demo direset')}}

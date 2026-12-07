@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = {
   open: 'true',
   publicUrl: '', // alamat halaman (mis. GitHub Pages). Kosong = pakai URL Web App Apps Script
   notifyEmail: 'pti.sdbinekas@gmail.com', // email panitia: semua notifikasi (booking baru, batal, minta pindah) masuk ke sini; juga jadi Reply-To email orang tua
+  classCfg: '', // JSON pengaturan per kelas: {"1 Akasia":{n,ppi,start,end,bs,be,nb}}
   contact: ''   // kontak admin yang tampil untuk orang tua, mis. "TU SD Binekas: 0812-xxxx (WA) / pti.sdbinekas@gmail.com"
 };
 
@@ -56,7 +57,7 @@ function doGet(e) {
 const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'cancelBooking', 'requestReschedule', 'cancelRequest',
   'adminLogin', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
   'adminCancelBooking', 'adminResolveRequest', 'adminSendReminder', 'adminSaveSettings', 'adminSaveAdmin', 'adminDeleteAdmin',
-  'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary'];
+  'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary', 'teacherSchedule'];
 
 function doPost(e) {
   let out;
@@ -172,7 +173,7 @@ function requestReschedule(code, email, date, time, note) {
     const t = rows_(SH.T, T_COLS).find(x => x.id === b.teacherId);
     if (!t) throw new Error('Guru tidak ditemukan. Silakan hubungi admin.');
     const allT = rows_(SH.T, T_COLS).filter(x => isOn_(x.active));
-    const slot = slotsFor_(t, toMin_(b.end) - toMin_(b.time), dayFor_(allT, catOf_(t), b.studentClass)).find(x => x.date === date && x.time === time);
+    const slot = slotsFor_(forCls_(t, b.studentClass), toMin_(b.end) - toMin_(b.time), dayFor_(allT, catOf_(t), b.studentClass)).find(x => x.date === date && x.time === time);
     if (!slot) throw new Error('Jam tersebut tidak tersedia.');
     if (slot.date === b.date && slot.time === b.time) throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
     if (clash_(rows_(SH.B, B_COLS), t.id, slot.date, slot.time, slot.end, b.code)) throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');
@@ -257,7 +258,8 @@ function adminData(token) {
   const url = appUrl_();
   return {
     me: me, admins: Object.keys(getAdmins_()).sort(), parentUrl: url, adminUrl: adminLink_(),
-    settings: getSettings_(), teachers: rows_(SH.T, T_COLS), bookings: rows_(SH.B, B_COLS), waitlist: rows_(SH.W, W_COLS)
+    settings: getSettings_(), teachers: rows_(SH.T, T_COLS), bookings: rows_(SH.B, B_COLS), waitlist: rows_(SH.W, W_COLS),
+    tkeys: rows_(SH.T, T_COLS).reduce((o, t) => { o[t.id] = tKey_(t.id); return o; }, {})
   };
 }
 
@@ -401,7 +403,14 @@ function adminSaveSettings(token, s) {
   auth_(token);
   s = s || {};
   const cur = getSettings_();
-  Object.keys(DEFAULT_SETTINGS).forEach(k => { if (k in s) cur[k] = clean_(s[k], 2000); });
+  Object.keys(DEFAULT_SETTINGS).forEach(k => {
+    if (!(k in s)) return;
+    if (k === 'classCfg') {
+      const v = String(s[k] || '').trim();
+      if (v) { try { const o = JSON.parse(v); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 1; } catch (e) { throw new Error('Pengaturan kelas tidak valid.'); } }
+      cur[k] = v.slice(0, 20000);
+    } else cur[k] = clean_(s[k], 2000);
+  });
   const sh = sheet_(SH.S, ['key', 'value']);
   const rows = Object.keys(cur).map(k => [k, safe_(cur[k])]);
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).clearContent();
@@ -702,7 +711,7 @@ function saveBooking_(p, opt) {
   const ppi = p.ppi !== undefined ? (p.ppi === 'Ya' || p.ppi === true) : (old ? old.ppi === 'Ya' : false);
   const dur = old ? toMin_(old.end) - toMin_(old.time) : durFor_(t);
   const only = opt.admin ? '' : dayFor_(allT.filter(x => isOn_(x.active)), catOf_(t), studentClass);
-  const slot = slotsFor_(t, dur, only).find(x => x.date === p.date && x.time === p.time);
+  const slot = slotsFor_(forCls_(t, studentClass), dur, only).find(x => x.date === p.date && x.time === p.time);
   if (!slot) throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
   if (clash_(all, t.id, slot.date, slot.time, slot.end, code)) {
     throw new Error(opt.admin ? 'Jam ini sudah dipakai booking lain.' : 'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
@@ -769,6 +778,38 @@ function dayFor_(teachers, cat, cls) {
   if (d.length < 2 || !lv) return '';
   const odd = lv % 2 === 1;
   return cat === 'kelas' ? (odd ? d[0] : d[1]) : (odd ? d[1] : d[0]);
+}
+/** Pengaturan per kelas (jam/istirahat) menimpa pengaturan guru untuk siswa di kelas itu. */
+function classCfg_() { try { const o = JSON.parse(getSettings_().classCfg || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function forCls_(t, cls) {
+  const c = classCfg_()[cls];
+  if (!c) return t;
+  const r = Object.assign({}, t);
+  if (/^\d{2}:\d{2}$/.test(c.start || '')) r.start = c.start;
+  if (/^\d{2}:\d{2}$/.test(c.end || '')) r.end = c.end;
+  if (c.gap !== undefined && c.gap !== '') r.gap = String(parseInt(c.gap, 10) || 0);
+  if (c.nb) { r.breakStart = ''; r.breakEnd = ''; }
+  else if (/^\d{2}:\d{2}$/.test(c.bs || '') && /^\d{2}:\d{2}$/.test(c.be || '')) { r.breakStart = c.bs; r.breakEnd = c.be; }
+  return r;
+}
+/** Kunci link pribadi guru (tanpa login): hash dari id guru + garam rahasia di Script Properties. */
+function tKey_(id) {
+  const p = PropertiesService.getScriptProperties();
+  let salt = p.getProperty('TSALT');
+  if (!salt) { salt = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('TSALT', salt); }
+  const raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + id);
+  return raw.slice(0, 8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+/** Jadwal satu guru lewat link pribadi. Hanya nama orang tua/siswa, tanpa email. */
+function teacherSchedule(id, key) {
+  id = String(id || ''); key = String(key || '');
+  const t = rows_(SH.T, T_COLS).find(x => x.id === id);
+  if (!t || key !== tKey_(id)) throw new Error('Link guru tidak valid.');
+  const s = getSettings_();
+  const list = rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif' && b.teacherId === id)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .map(b => ({ date: b.date, time: b.time, end: b.end, parentName: b.parentName, studentName: b.studentName, studentClass: b.studentClass, mode: b.mode, topic: b.topic, ppi: b.ppi, attend: b.attend, munName: b.munName || '' }));
+  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room }, bookings: list };
 }
 function durFor_(t) { return catOf_(t) === 'kelas' ? 30 : (parseInt(t.duration, 10) || 15); }
 function slotsFor_(t, dur, only) {
