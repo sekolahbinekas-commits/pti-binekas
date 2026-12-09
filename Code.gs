@@ -622,6 +622,8 @@ function groups_(teachers, list, onlyDate, empty) {
         });
         day.filter(b => !times.has(b.time)).forEach(b => rows.push(b));
         rows.sort((a, b) => a.time.localeCompare(b.time));
+        const bz = rows.filter(r => !r.empty); // jam kosong yang tertimpa sesi lain (mis. PPI 30 menit) disembunyikan
+        for (let i = rows.length - 1; i >= 0; i--) { const r = rows[i]; if (r.empty && bz.some(b => toMin_(b.time) < toMin_(r.end) && toMin_(b.end) > toMin_(r.time))) rows.splice(i, 1); }
       } else day.forEach(b => rows.push(b));
       if (rows.length) out.push({ t: t, date: date, rows: rows });
     });
