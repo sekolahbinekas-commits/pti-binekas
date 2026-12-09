@@ -226,6 +226,17 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <label class="f"><span>Email</span><input type="email" id="lEmail" autocomplete="username"></label>
       <label class="f"><span>Password</span><input type="password" id="lPass" autocomplete="current-password"></label>
       <button class="btn" style="width:100%">Masuk</button>
+      <p style="text-align:center;margin:12px 0 0"><button type="button" class="link" id="lForgot">Lupa password?</button></p>
+    </form>
+    <form id="fForgot" novalidate hidden>
+      <p class="sub" id="fgSub">Masukkan email admin Anda. Kami kirim kode 6 angka ke email itu.</p>
+      <label class="f"><span>Email admin</span><input type="email" id="fgEmail" autocomplete="username"></label>
+      <div id="fgStep2" hidden>
+        <label class="f"><span>Kode dari email</span><input type="text" id="fgCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+        <label class="f"><span>Password baru (minimal 8 karakter)</span><input type="password" id="fgPass" autocomplete="new-password"></label>
+      </div>
+      <button class="btn" style="width:100%" id="fgBtn">Kirim kode ke email</button>
+      <p style="text-align:center;margin:12px 0 0"><button type="button" class="link" id="fgBack">Kembali ke halaman masuk</button></p>
     </form>
   </div>
   <div id="dash" hidden>
@@ -345,6 +356,8 @@ const Mock=(()=>{
     findBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan. Periksa kode dan email yang dipakai saat mendaftar.');return wm(b)},
     cancelBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return cp(b)},
     adminLogin(e,p){e=String(e||'').trim().toLowerCase();if(db.admins[e]!==p)throw new Error('Email atau password salah.');const t=Math.random().toString(36).slice(2)+Date.now();db.tokens[t]=e;save();return{token:t,email:e}},
+    adminForgotPassword(e){e=String(e||'').trim().toLowerCase();if(!okEmail(e))throw new Error('Format email belum benar.');if(db.admins[e]){db.resetCode=db.resetCode||{};db.resetCode[e]='123456';save()}return true},
+    adminResetPassword(e,c,p){e=String(e||'').trim().toLowerCase();if(String(p||'').length<8)throw new Error('Password minimal 8 karakter.');if(!db.resetCode||db.resetCode[e]!==String(c||'').trim())throw new Error('Kode salah atau sudah kedaluwarsa. Minta kode baru.');db.admins[e]=p;delete db.resetCode[e];save();return true},
     adminLogout(t){delete db.tokens[t];save();return true},
     adminData(t){const me=auth(t);return cp({tkeys:Object.fromEntries(db.teachers.map(x=>[x.id,'demo'+x.id])),me,admins:Object.keys(db.admins).sort(),parentUrl:'',adminUrl:'',settings:db.settings,teachers:db.teachers,bookings:db.bookings,waitlist:db.waitlist||[]})},
     adminSaveTeacher(tk,t){auth(tk);if(!String(t.name||'').trim())throw new Error('Nama guru wajib diisi.');
@@ -355,7 +368,7 @@ const Mock=(()=>{
     adminCancelBooking(tk,c){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return true},
     adminSendReminder(tk,codes){auth(tk);return db.bookings.filter(b=>codes.includes(b.code)&&b.status==='Aktif').length},
     joinWaitlist(p){db.waitlist=db.waitlist||[];if(!okEmail(p.email)||!p.parentName||!p.studentName)throw new Error('Lengkapi data.');if(db.waitlist.some(w=>w.status==='Menunggu'&&w.teacherId===p.teacherId&&w.email===p.email&&w.studentName===p.studentName))return{ok:true,already:true};db.waitlist.push({id:'W'+Date.now(),teacherId:p.teacherId,studentClass:p.studentClass,parentName:p.parentName,studentName:p.studentName,email:p.email,createdAt:now(),status:'Menunggu'});save();return{ok:true}},
-    teacherSchedule(id,key){const t=db.teachers.find(x=>x.id===id);if(!t||key!=='demo'+id)throw new Error('Link guru tidak valid.');return cp({title:db.settings.title,subtitle:db.settings.subtitle,teacher:{name:t.name,unit:t.unit,kelas:t.kelas,room:t.room},bookings:db.bookings.filter(b=>b.status==='Aktif'&&b.teacherId===id).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))})},
+    teacherSchedule(id,key){const t=db.teachers.find(x=>x.id===id);if(!t||key!=='demo'+id)throw new Error('Link guru tidak valid.');return cp({title:db.settings.title,subtitle:db.settings.subtitle,teacher:{name:t.name,unit:t.unit,kelas:t.kelas,room:t.room,meet:t.meet||''},bookings:db.bookings.filter(b=>b.status==='Aktif'&&b.teacherId===id).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))})},
     adminSetAttend(tk,c,v){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.attend=v;save();return true},
     adminSendTeacherSummary(tk,d){auth(tk);return db.teachers.filter(t=>t.email&&db.bookings.some(b=>b.status==='Aktif'&&b.date===d&&b.teacherId===t.id)).length},
     adminNewProject(tk,t,s,dt){auth(tk);db.waitlist=[];const nb=db.bookings.length,nt=dt?db.teachers.length:0;db.bookings=[];if(dt)db.teachers=[];if(t)db.settings.title=t;if(s!=null)db.settings.subtitle=s;save();return{bookings:nb,teachers:nt}},
@@ -546,6 +559,15 @@ function logout(expired){if(A.tok&&!expired)api('adminLogout',A.tok).catch(()=>{
 $('#fLogin').onsubmit=async e=>{e.preventDefault();const btn=$('#fLogin button');busy(btn,1,'Memeriksa…');
   try{const r=await api('adminLogin',$('#lEmail').value,$('#lPass').value);A.tok=r.token;try{sessionStorage.setItem('ptiTok',r.token)}catch(x){}await loadAdmin()}catch(err){toast(err.message,1)}finally{busy(btn,0)}};
 $('#logout').onclick=()=>logout(false);
+{const fg=$('#fForgot'),fl=$('#fLogin');let step=1;
+ const show=f=>{fg.hidden=!f;fl.hidden=f;$('#login').querySelector('h2').textContent=f?'Lupa password':'Masuk admin'};
+ $('#lForgot').onclick=()=>{step=1;$('#fgStep2').hidden=true;$('#fgBtn').textContent='Kirim kode ke email';$('#fgEmail').value=$('#lEmail').value;$('#fgEmail').disabled=false;show(true)};
+ $('#fgBack').onclick=()=>show(false);
+ fg.onsubmit=async e=>{e.preventDefault();const btn=$('#fgBtn');
+  try{
+   if(step===1){busy(btn,1,'Mengirim…');await api('adminForgotPassword',$('#fgEmail').value);step=2;$('#fgStep2').hidden=false;$('#fgSub').textContent='Jika email itu terdaftar sebagai admin, kode 6 angka sudah dikirim (berlaku 15 menit). Cek kotak masuk atau spam.';btn.textContent='Simpan password baru';toast('Kode dikirim ke email')}
+   else{busy(btn,1,'Menyimpan…');await api('adminResetPassword',$('#fgEmail').value,$('#fgCode').value,$('#fgPass').value);toast('Password diganti. Silakan masuk.');$('#lEmail').value=$('#fgEmail').value;$('#lPass').value='';$('#fgCode').value='';$('#fgPass').value='';step=1;$('#fgStep2').hidden=true;btn.textContent='Kirim kode ke email';show(false)}
+  }catch(err){toast(err.message,1)}finally{if(!btn.disabled||true)busy(btn,0)}}}
 async function reload(){await loadAdmin()}
 
 function renderAdmin(){$$('#atabs [data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===A.tab));['b','g','k','l','x','s','u'].forEach(k=>$('#a-'+k).hidden=k!==A.tab);
@@ -882,7 +904,7 @@ async function renderGuru(){const box=$('#G'),h=location.hash.slice(6),i=h.lastI
   box.innerHTML='<p class="muted" style="padding:20px">Memuat jadwal…</p>';
   try{const d=await api('teacherSchedule',id,key),bk=d.bookings||[];const days=[...new Set(bk.map(b=>b.date))];
     box.innerHTML=`<div class="card"><h2>${esc(d.teacher.name)}</h2><p class="sub">${esc(d.title||'PTI')}${d.subtitle?' · '+esc(d.subtitle):''}${d.teacher.room?' · Ruang '+esc(d.teacher.room):''}</p>
-    <p><b>${bk.length}</b> sesi terjadwal. <button class="btn sm noprint" onclick="window.print()">Cetak</button> <button class="btn sm noprint" id="gref">Muat ulang</button></p>
+    ${d.teacher.meet?`<div class="note" style="white-space:normal">Link Google Meet Anda untuk sesi online: <a href="${esc(d.teacher.meet)}" target="_blank" rel="noopener"><b>${esc(d.teacher.meet)}</b></a></div>`:''}<p><b>${bk.length}</b> sesi terjadwal. <button class="btn sm noprint" onclick="window.print()">Cetak</button> <button class="btn sm noprint" id="gref">Muat ulang</button></p>
     ${days.length?days.map(dt=>`<h3 style="margin:16px 0 6px">${esc(fmtDate(dt))}</h3><table class="stack"><thead><tr><th>Jam</th><th>Siswa</th><th>Orang tua</th><th>Mode</th></tr></thead><tbody>${bk.filter(b=>b.date===dt).map(b=>`<tr><td style="white-space:nowrap"><b>${esc(b.time)}–${esc(b.end)}</b></td><td>${esc(b.studentName)} <span class="muted">(${esc(b.studentClass)})</span>${b.ppi==='Ya'?' <span class="badge">PPI</span>':''}${b.topic?'<br><span class="muted">'+esc(b.topic)+'</span>':''}</td><td>${esc(b.parentName)}</td><td>${esc(b.mode)}</td></tr>`).join('')}</tbody></table>`).join(''):'<p class="muted">Belum ada booking.</p>'}</div>`;
     $('#gref').onclick=renderGuru}
   catch(err){box.innerHTML='<div class="card"><h2>Link tidak valid</h2><p class="muted">'+esc(err.message)+' Minta link terbaru ke admin PTI.</p></div>'}}

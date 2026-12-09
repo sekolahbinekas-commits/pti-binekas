@@ -55,7 +55,7 @@ function doGet(e) {
 
 /* ================= API JSON (dipakai halaman di GitHub Pages) ================= */
 const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'cancelBooking', 'requestReschedule', 'cancelRequest',
-  'adminLogin', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
+  'adminLogin', 'adminForgotPassword', 'adminResetPassword', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
   'adminCancelBooking', 'adminResolveRequest', 'adminSendReminder', 'adminSaveSettings', 'adminSaveAdmin', 'adminDeleteAdmin',
   'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary', 'teacherSchedule'];
 
@@ -243,6 +243,43 @@ function syncPair_(b, all) {
 }
 
 /* ================= API halaman admin (email + password) ================= */
+
+/** Lupa password: kirim kode 6 angka (berlaku 15 menit) ke email admin. Jawaban selalu sama agar email admin tidak bisa ditebak. */
+function adminForgotPassword(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Format email belum benar.');
+  const cache = CacheService.getScriptCache();
+  if (getAdmins_()[email] && !cache.get('rstlock_' + email)) {
+    const code = String(100000 + parseInt(Utilities.getUuid().replace(/\D/g, '').slice(0, 6).padEnd(6, '7'), 10) % 900000);
+    const h = hashPw_(code);
+    cache.put('rst_' + email, JSON.stringify({ salt: h.salt, hash: h.hash, tries: 0 }), 900);
+    cache.put('rstlock_' + email, '1', 60);
+    const s = getSettings_();
+    try {
+      send_({ to: email, name: s.title || 'PTI', subject: 'Kode reset password Admin PTI',
+        body: 'Kode reset password Admin PTI Anda: ' + code + '\n\nKode berlaku 15 menit. Jika Anda tidak meminta reset, abaikan email ini.',
+        htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#16172a"><p>Kode reset password Admin PTI Anda:</p><p style="font-size:32px;font-weight:800;letter-spacing:6px;color:#241c80;margin:8px 0">' + code + '</p><p>Kode berlaku 15 menit. Jika Anda tidak meminta reset, abaikan email ini.</p></div>' });
+    } catch (err) { console.error('Gagal kirim kode reset: ' + err); }
+  }
+  return true;
+}
+/** Setelah kode dari email benar, password baru disimpan. */
+function adminResetPassword(email, code, newPassword) {
+  email = String(email || '').trim().toLowerCase();
+  if (String(newPassword || '').length < 8) throw new Error('Password minimal 8 karakter.');
+  const cache = CacheService.getScriptCache(), raw = cache.get('rst_' + email);
+  const bad = new Error('Kode salah atau sudah kedaluwarsa. Minta kode baru.');
+  if (!raw || !getAdmins_()[email]) { Utilities.sleep(1200); throw bad; }
+  const r = JSON.parse(raw);
+  if (r.tries >= 5) { cache.remove('rst_' + email); throw bad; }
+  if (hashPw_(String(code || '').trim(), r.salt).hash !== r.hash) {
+    r.tries++; cache.put('rst_' + email, JSON.stringify(r), 900); Utilities.sleep(1200); throw bad;
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(45000);
+  try { const a = getAdmins_(); a[email] = hashPw_(String(newPassword)); saveAdmins_(a); } finally { lock.releaseLock(); }
+  cache.remove('rst_' + email);
+  return true;
+}
 
 function adminLogin(email, password) {
   email = String(email || '').trim().toLowerCase();
