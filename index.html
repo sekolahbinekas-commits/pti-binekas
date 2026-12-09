@@ -201,10 +201,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </section>
 <section id="v-cek" hidden>
   <div class="card">
-    <h2>Cek atau batalkan jadwal</h2><p class="sub">Masukkan kode booking (ada di email konfirmasi) dan email yang dipakai saat mendaftar.</p>
+    <h2>Cek atau batalkan jadwal</h2><p class="sub">Masukkan email yang dipakai saat mendaftar. Semua jadwal Anda akan tampil di sini.</p>
     <form id="fCek" class="grid2" novalidate>
-      <label class="f"><span>Kode booking</span><input type="text" id="cCode" placeholder="PTI-XXXX" autocapitalize="characters"></label>
-      <label class="f"><span>Email</span><input type="email" id="cEmail" placeholder="nama@contoh.com"></label>
+      <label class="f"><span>Email orang tua</span><input type="email" id="cEmail" placeholder="nama@contoh.com" autocomplete="email"></label>
       <div><button class="btn">Cari jadwal</button></div>
     </form>
     <div id="cekRes"></div>
@@ -344,7 +343,8 @@ const Mock=(()=>{
     const only=admin?'':dayFor(act(),catOf(t),p.studentClass);
     const s=slotsFor(forCls(t,p.studentClass,db.settings),dur,only).find(x=>x.date===p.date&&x.time===p.time);if(!s)throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
     if(clash(t.id,s.date,s.time,s.end,code))throw new Error(admin?'Jam ini sudah dipakai booking lain.':'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
-    if(!admin){const dup=db.bookings.find(b=>b.status==='Aktif'&&b.teacherId===t.id&&b.email===em&&b.studentName.trim().toLowerCase()===sn.toLowerCase());if(dup)throw new Error('Anda sudah punya jadwal dengan guru ini (kode '+dup.code+'). Batalkan dulu di menu Cek / batalkan jika ingin ganti jam.')}
+    if(!admin){const dup=db.bookings.find(b=>b.status==='Aktif'&&!b.pair&&b.code!==code&&b.teacherId===t.id&&b.email===em&&b.studentClass===p.studentClass);if(dup)throw new Error('Anda sudah terdaftar dengan '+t.name+' untuk kelas '+p.studentClass+' ('+dup.time+'). Untuk mengganti jam, buka menu Cek / batalkan lalu ajukan pindah jadwal.');
+      const a1=toMin(s.time),z1=toMin(s.end)+(catOf(t)==='kelas'&&!ppi?MUN:0),ov=db.bookings.find(b=>b.status==='Aktif'&&(!code||(b.code!==code&&b.pair!==code))&&b.email===em&&b.date===s.date&&toMin(b.time)<z1&&toMin(b.end)>a1);if(ov)throw new Error('Jam ini bertabrakan dengan jadwal Anda yang lain: '+ov.teacherName+' pukul '+ov.time+'–'+ov.end+'. Pilih jam lain.')}
     const b={code:old?old.code:newCode(),teacherId:t.id,teacherName:t.name,room:t.room||'',date:s.date,time:s.time,end:s.end,parentName:pn,studentName:sn,studentClass:p.studentClass,email:em,mode:modeFor(t,p.mode),topic:String(p.topic||'').trim(),status:'Aktif',ppi:ppi?'Ya':'',createdAt:old?old.createdAt:now(),updatedAt:old?now():''};
     if(old){['reqDate','reqTime','reqEnd','reqNote','reqAt','munTime','munName'].forEach(k=>b[k]=old[k]||'');if(b.reqDate===b.date&&b.reqTime===b.time)clr(b);Object.assign(old,b);syncPair(old);save();return wm(old)}
     db.bookings.push(b);
@@ -354,6 +354,7 @@ const Mock=(()=>{
   return{
     getPublicData:()=>cp({settings:db.settings,teachers:db.teachers.filter(t=>isOn(t.active)).map(({email,meet,...t})=>t),taken:[...occ('')],busy:iv('')}),
     createBooking:p=>saveB(p,false),
+    findBookings(e){e=String(e||'').trim().toLowerCase();const l=db.bookings.filter(b=>!b.pair&&b.email.toLowerCase()===e).sort((a,b)=>(a.status===b.status?0:a.status==='Aktif'?-1:1)||(a.date+a.time).localeCompare(b.date+b.time));if(!l.length)throw new Error('Belum ada jadwal dengan email ini. Pastikan email sama dengan yang dipakai saat mendaftar.');return l.map(wm)},
     findBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan. Periksa kode dan email yang dipakai saat mendaftar.');return wm(b)},
     cancelBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return cp(b)},
     adminLogin(e,p){e=String(e||'').trim().toLowerCase();if(db.admins[e]!==p)throw new Error('Email atau password salah.');const t=Math.random().toString(36).slice(2)+Date.now();db.tokens[t]=e;save();return{token:t,email:e}},
@@ -515,7 +516,8 @@ function renderCek(){const b=S.cek;if(!b){$('#cekRes').innerHTML='';return}const
   else if(on&&C.pick)act=reqPicker(b);
   else if(on)act=`<div class="row"><a class="btn ghost" href="${esc(gcal(b))}" target="_blank" rel="noopener">Tambah ke Google Calendar</a><button class="btn" id="rq">Ajukan pindah jadwal</button><button class="btn danger" id="cxl">Batalkan jadwal ini</button></div>${contactHtml()}`;
   else act='<p class="sub">Jadwal ini sudah dibatalkan. Silakan daftar ulang di menu Pilih jadwal jika perlu.</p>';
-  $('#cekRes').innerHTML=`<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="row between"><span class="code" style="font-size:26px">${esc(b.code)}</span><span class="badge ${on?'':'x'}">${esc(b.status)}</span></div>${detail(b)}${act}`}
+  const back=(S.cekList&&S.cekList.length>1)?'<p style="margin:0 0 10px"><button type="button" class="link" id="cback">← Semua jadwal saya</button></p>':'';
+  $('#cekRes').innerHTML=`<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">${back}<div class="row between"><span class="code" style="font-size:26px">${esc(b.code)}</span><span class="badge ${on?'':'x'}">${esc(b.status)}</span></div>${detail(b)}${act}`}
 function reqPicker(b){const t=S.teachers.find(x=>x.id===b.teacherId);
   if(!t)return `<p class="warn">Jadwal guru ini sedang tidak dibuka online. Silakan hubungi admin untuk pindah jadwal.</p>${contactHtml()}<div class="row"><button class="btn ghost" id="rqb">Kembali</button></div>`;
   const sl=slotsFor(forCls(t,b.studentClass,S.settings),toMin(b.end)-toMin(b.time),dayFor(S.teachers,catOf(t),b.studentClass)),ds=[...new Set(sl.map(x=>x.date))],busyK=x=>isBusy(t.id,x.date,x.time,x.end);
@@ -526,9 +528,13 @@ function reqPicker(b){const t=S.teachers.find(x=>x.id===b.teacherId);
   <div class="slots">${day.map(x=>{const cur=x.date===b.date&&x.time===b.time,tk=!cur&&busyK(x);return `<button class="slot ${C.time===x.time?'on':''}" data-rh="${esc(x.time)}" ${tk||cur?'disabled':''}>${esc(x.time)}<small>${cur?'Jadwal Anda':tk?'Terisi':'s.d. '+esc(shownEnd(t,x,b.ppi==='Ya'))}</small></button>`}).join('')}</div>
   <label class="f" style="margin-top:14px"><span>Alasan pindah</span><textarea id="rqn" placeholder="Contoh: ada acara kantor di jam tersebut"></textarea></label>
   <div class="actions"><button class="btn ghost" id="rqb">Batal</button><button class="btn" id="rqs" ${C.time?'':'disabled'}>Kirim permintaan ke admin</button></div></div>${contactHtml()}`}
-$('#fCek').onsubmit=async e=>{e.preventDefault();const btn=$('#fCek button');busy(btn,1,'Mencari…');C.pick=false;C.time='';
-  try{S.cek=await api('findBooking',$('#cCode').value,$('#cEmail').value);renderCek()}catch(err){S.cek=null;renderCek();toast(err.message,1)}finally{busy(btn,0)}};
+function renderCekList(){const L=S.cekList||[];if(!L.length||S.cek){return}
+  $('#cekRes').innerHTML=`<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><p class="sub" style="margin:0 0 10px"><b>${L.filter(x=>x.status==='Aktif').length}</b> jadwal aktif untuk ${esc($('#cEmail').value.trim())}</p>`+L.map((b,i)=>`<div class="note row between" style="white-space:normal;margin-bottom:8px"><span><b>${esc(b.teacherName)}</b> · ${esc(b.studentName)} (${esc(b.studentClass)})<br><span class="muted">${esc(fmtDate(b.date))}, ${esc(b.time)}–${esc(shownEndB(b))} WIB · ${esc(b.mode||'')}${b.reqDate?' · menunggu persetujuan pindah':''}</span></span><span class="row" style="gap:8px"><span class="badge ${b.status==='Aktif'?'':'x'}">${esc(b.status)}</span><button type="button" class="btn sm" data-ck="${i}">Kelola</button></span></div>`).join('')}
+$('#fCek').onsubmit=async e=>{e.preventDefault();const btn=$('#fCek button');busy(btn,1,'Mencari…');C.pick=false;C.time='';S.cek=null;
+  try{S.cekList=await api('findBookings',$('#cEmail').value);if(S.cekList.length===1)S.cek=S.cekList[0];S.cek?renderCek():renderCekList()}catch(err){S.cekList=null;S.cek=null;$('#cekRes').innerHTML='';toast(err.message,1)}finally{busy(btn,0)}};
 $('#cekRes').onclick=async e=>{const id=e.target.id,em=$('#cEmail').value;
+  const ck=e.target.closest('[data-ck]');if(ck){S.cek=S.cekList[+ck.dataset.ck];C.pick=false;renderCek();return}
+  if(id==='cback'){S.cek=null;try{S.cekList=await api('findBookings',em)}catch(x){}renderCekList();return}
   if(id==='cxl'){if(!await ask('Batalkan jadwal PTI '+S.cek.time+' dengan '+S.cek.teacherName+'? Jam ini akan dibuka lagi untuk orang tua lain.','Ya, batalkan'))return;
     busy(e.target,1);try{S.cek=await api('cancelBooking',S.cek.code,em);renderCek();toast('Jadwal dibatalkan');loadPublic().catch(()=>{})}catch(err){toast(err.message,1);busy(e.target,0)}}
   if(id==='rq'){busy(e.target,1,'Memuat jadwal…');try{await loadPublic()}catch(x){}C.pick=true;C.date=S.cek.date;C.time='';renderCek()}
@@ -548,7 +554,7 @@ function openWait(tid){const t=S.teachers.find(x=>x.id===tid);if(!t)return;const
   $('#wlOk').onclick=async()=>{const p={teacherId:tid,studentClass:S.kc,parentName:$('#wlP').value.trim(),studentName:$('#wlS').value.trim(),email:$('#wlE').value.trim()};
     if(!p.parentName||!p.studentName||!okEmail(p.email))return toast('Lengkapi nama dan email yang benar',1);
     busy($('#wlOk'),1,'Mendaftar…');try{const r=await api('joinWaitlist',p);close();toast(r&&r.already?'Anda sudah ada di daftar tunggu':'Terdaftar. Kami email jika ada jam kosong')}catch(err){toast(err.message,1)}finally{busy($('#wlOk'),0)}}}
-function routeParent(){if(viewFromLink){viewFromLink=false;if(/^PTI-/.test(SRV_CODE||''))$('#cCode').value=SRV_CODE;if(S.prof&&S.prof.email)$('#cEmail').value=S.prof.email;try{history.replaceState(null,'','#cek')}catch(x){}}
+function routeParent(){if(viewFromLink){viewFromLink=false;if(S.prof&&S.prof.email)$('#cEmail').value=S.prof.email;try{history.replaceState(null,'','#cek')}catch(x){}}
   const v=location.hash==='#cek'||(typeof SRV_VIEW==='string'&&SRV_VIEW==='cek'&&!location.hash)?'cek':'booking';$('#v-booking').hidden=v!=='booking';$('#v-cek').hidden=v!=='cek';$$('#P nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
 $$('#P nav a').forEach(a=>a.onclick=e=>{e.preventDefault();location.hash=a.dataset.v});
 

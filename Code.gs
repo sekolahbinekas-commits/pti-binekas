@@ -54,7 +54,7 @@ function doGet(e) {
 }
 
 /* ================= API JSON (dipakai halaman di GitHub Pages) ================= */
-const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'cancelBooking', 'requestReschedule', 'cancelRequest',
+const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'findBookings', 'cancelBooking', 'requestReschedule', 'cancelRequest',
   'adminLogin', 'adminForgotPassword', 'adminResetPassword', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
   'adminCancelBooking', 'adminResolveRequest', 'adminSendReminder', 'adminSaveSettings', 'adminSaveAdmin', 'adminDeleteAdmin',
   'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary', 'teacherSchedule'];
@@ -157,6 +157,16 @@ function findBooking(code, email) {
   return withMeet_(b);
 }
 
+/** Semua jadwal satu orang tua (cukup email). Baris munaqosyah otomatis tidak ditampilkan terpisah; sudah ada di rincian jadwal homeroom. */
+function findBookings(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Format email belum benar.');
+  const list = rows_(SH.B, B_COLS).filter(b => !b.pair && String(b.email).toLowerCase() === email)
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'Aktif' ? -1 : 1) || (a.date + a.time).localeCompare(b.date + b.time));
+  if (!list.length) throw new Error('Belum ada jadwal dengan email ini. Pastikan email sama dengan yang dipakai saat mendaftar.');
+  return list.map(withMeet_);
+}
+
 function cancelBooking(code, email) {
   const res = withLock_(() => {
     const b = findOwn_(code, email);
@@ -185,7 +195,10 @@ function requestReschedule(code, email, date, time, note) {
     const slot = slotsFor_(forCls_(t, b.studentClass), toMin_(b.end) - toMin_(b.time), dayFor_(allT, catOf_(t), b.studentClass)).find(x => x.date === date && x.time === time);
     if (!slot) throw new Error('Jam tersebut tidak tersedia.');
     if (slot.date === b.date && slot.time === b.time) throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
-    if (clash_(rows_(SH.B, B_COLS), t.id, slot.date, slot.time, slot.end, b.code)) throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');
+    const allB = rows_(SH.B, B_COLS);
+    if (clash_(allB, t.id, slot.date, slot.time, slot.end, b.code)) throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');
+    const ov = parentClash_(allB, String(b.email).toLowerCase(), slot.date, slot.time, fromMin_(toMin_(slot.end) + (catOf_(t) === 'kelas' && b.ppi !== 'Ya' ? MUN : 0)), b.code);
+    if (ov) throw new Error('Jam ini bertabrakan dengan jadwal Anda yang lain: ' + ov.teacherName + ' pukul ' + ov.time + '–' + ov.end + '. Pilih jam lain.');
     b.reqDate = slot.date; b.reqTime = slot.time; b.reqEnd = slot.end; b.reqNote = clean_(note, 300); b.reqAt = now_();
     update_(SH.B, B_COLS, b);
     return b;
@@ -227,6 +240,12 @@ function busyList_(all, ex) {
     if (b.reqDate) o.push([b.teacherId, b.reqDate, toMin_(b.reqTime), toMin_(b.reqEnd)]);
   });
   return o;
+}
+/** Jadwal aktif milik email yang sama dan bertumpuk waktu (orang tua tidak bisa di dua tempat). ex = kode yang diabaikan (beserta pasangan munaqosyah-nya). */
+function parentClash_(all, email, date, s, e, ex) {
+  const a = toMin_(s), z = toMin_(e);
+  return all.find(x => x.status === 'Aktif' && (!ex || (x.code !== ex && x.pair !== ex)) && String(x.email).toLowerCase() === email &&
+    x.date === date && toMin_(x.time) < z && toMin_(x.end) > a) || null;
 }
 function clash_(all, tid, date, s, e, ex) {
   const a = toMin_(s), z = toMin_(e);
@@ -764,9 +783,12 @@ function saveBooking_(p, opt) {
     throw new Error(opt.admin ? 'Jam ini sudah dipakai booking lain.' : 'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
   }
   if (!opt.admin) {
-    const dup = all.find(x => x.status === 'Aktif' && x.teacherId === t.id && x.email.toLowerCase() === email &&
-      x.studentName.trim().toLowerCase() === studentName.toLowerCase());
-    if (dup) throw new Error('Anda sudah punya jadwal dengan guru ini (kode ' + dup.code + '). Batalkan dulu di menu Cek / batalkan jika ingin ganti jam.');
+    // Satu email hanya boleh satu jadwal per guru per kelas anak. Mau ganti jam: ajukan pindah di menu Cek / batalkan.
+    const dup = all.find(x => x.status === 'Aktif' && !x.pair && x.code !== code && x.teacherId === t.id && String(x.email).toLowerCase() === email &&
+      String(x.studentClass) === studentClass);
+    if (dup) throw new Error('Anda sudah terdaftar dengan ' + t.name + ' untuk kelas ' + studentClass + ' (' + tgl_(dup.date) + ', ' + dup.time + '). Untuk mengganti jam, buka menu Cek / batalkan lalu ajukan pindah jadwal.');
+    const ov = parentClash_(all, email, slot.date, slot.time, fromMin_(toMin_(slot.end) + (catOf_(t) === 'kelas' && !ppi ? MUN : 0)), code);
+    if (ov) throw new Error('Jam ini bertabrakan dengan jadwal Anda yang lain: ' + ov.teacherName + ', ' + tgl_(ov.date) + ' pukul ' + ov.time + '–' + ov.end + '. Pilih jam lain.');
   }
   const b = {
     code: old ? old.code : newCode_(all), teacherId: t.id, teacherName: t.name, room: t.room || '',
