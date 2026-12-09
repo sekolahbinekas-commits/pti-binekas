@@ -1439,7 +1439,7 @@ const REK_COLS = ['Tanggal', 'Jam', 'Selesai', 'Guru', 'Orang tua', 'Anak', 'Kel
 function rekapRefresh_(force) {
   const ss = SpreadsheetApp.getActive();
   const B = rows_(SH.B, B_COLS);
-  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(B) + JSON.stringify(rows_(SH.T, T_COLS).map(t => [t.id, t.name]))));
+  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(B) + JSON.stringify(rows_(SH.T, T_COLS).map(t => [t.id, t.name, t.dates, t.start, t.end, t.classes, t.active])) + JSON.stringify(classCfg_())));
   const props = PropertiesService.getScriptProperties();
   let sh = ss.getSheetByName(REKAP);
   if (!force && sh && props.getProperty('REKAP_SIG') === sig) return false;
@@ -1483,23 +1483,50 @@ function rekapRefresh_(force) {
   return true;
 }
 
-/** Satu tab per guru berisi rumus QUERY dari Rekap, jadi selalu ikut berubah. */
+/** Satu tab per guru seperti di file xlsx: per hari, semua jam (terisi & "— kosong —"). Ditulis ulang otomatis bila ada perubahan. */
 function rekapTeacherTabs_(ss, T) {
   const props = PropertiesService.getScriptProperties();
   const old = JSON.parse(props.getProperty('REKAP_TABS') || '[]');
+  const sigs = JSON.parse(props.getProperty('REKAP_TSIG') || '{}');
   const names = T.map(t => t.name);
-  old.filter(x => names.indexOf(x) < 0).forEach(x => { const s = ss.getSheetByName(x); if (s) ss.deleteSheet(s); });
-  names.forEach(name => {
+  old.filter(x => names.indexOf(x) < 0).forEach(x => { const s = ss.getSheetByName(x); if (s) ss.deleteSheet(s); delete sigs[x]; });
+  const act = rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif');
+  const gr = groups_(T, act, null, true), st = getSettings_();
+  const W = ['Jam', 'Orang tua', 'Anak', 'Kelas', 'Email', 'Mode', 'Topik', 'Kode', 'Hadir', 'Catatan'], pad = n => Array(W.length - n).fill('');
+  T.forEach(t => {
+    const name = t.name, mine = gr.filter(g => g.t.id === t.id);
+    const v = [], dates = [], heads = [], empties = [];
+    v.push([name + ' \u2014 ' + [t.unit, t.kelas].filter(String).join(' \u00b7 ')].concat(pad(1)));
+    v.push(['Otomatis dari tab Rekap (jadwal terbaru). Ubah/tambah booking di tab Rekap.'].concat(pad(1)));
+    if (!mine.length) { v.push(Array(W.length).fill('')); v.push(['Belum ada jadwal'].concat(pad(1))); }
+    mine.forEach(g => {
+      v.push(Array(W.length).fill(''));
+      dates.push(v.length + 1); v.push([tgl_(g.date)].concat(pad(1)));
+      heads.push(v.length + 1); v.push(W);
+      g.rows.forEach(r => {
+        if (r.empty) { empties.push(v.length + 1); v.push([r.time + '\u2013' + r.end, '\u2014 kosong \u2014'].concat(pad(2))); }
+        else v.push([r.time + '\u2013' + r.end, r.parentName, r.studentName, r.studentClass, r.email, r.mode, r.topic, r.code, '', '']);
+      });
+    });
+    const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(v))).slice(0, 12);
     let s = ss.getSheetByName(name);
     if (!s) s = ss.insertSheet(name);
-    const t = T.find(x => x.name === name);
-    s.getRange('A1').setValue(name).setFontWeight('bold').setFontSize(13);
-    s.getRange('A2').setValue('Otomatis dari tab Rekap (hanya yang berstatus Aktif). Ubah di tab Rekap.').setFontColor('#777777');
-    s.getRange('A4').setFormula('=IFERROR(QUERY(Rekap!$A$2:$N,"select A,B,C,E,F,G,H,I,J,K where D=\'"&$A$1&"\' and L=\'Aktif\' order by A,B label A \'Tanggal\',B \'Jam\',C \'Selesai\',E \'Orang tua\',F \'Anak\',G \'Kelas\',H \'Email\',I \'Mode\',J \'Topik\',K \'Kode\'",0),"Belum ada booking")');
-    s.setFrozenRows(4);
+    else if (sigs[name] === sig) return;
+    s.clear();
+    if (s.getMaxColumns() < W.length) s.insertColumnsAfter(s.getMaxColumns(), W.length - s.getMaxColumns());
+    if (s.getMaxRows() < v.length + 5) s.insertRowsAfter(s.getMaxRows(), v.length + 5 - s.getMaxRows());
+    s.getRange(1, 1, v.length, W.length).setNumberFormat('@').setValues(v);
+    s.getRange(1, 1).setFontSize(14).setFontWeight('bold');
+    s.getRange(2, 1).setFontColor('#777777');
+    if (dates.length) s.getRangeList(dates.map(r => 'A' + r)).setFontWeight('bold').setFontSize(12);
+    if (heads.length) s.getRangeList(heads.map(r => 'A' + r + ':J' + r)).setFontWeight('bold').setBackground('#241c80').setFontColor('#ffffff');
+    if (empties.length) s.getRangeList(empties.map(r => 'A' + r + ':J' + r)).setFontColor('#999999');
+    s.setColumnWidths(1, W.length, 110); s.setColumnWidth(2, 150); s.setColumnWidth(5, 190); s.setColumnWidth(7, 220); s.setColumnWidth(9, 60); s.setColumnWidth(10, 160);
     s.setTabColor(catOf_(t) === 'kelas' ? '#4a4ac0' : catOf_(t) === 'tasmi' ? '#2e9b5f' : '#e08a00');
+    sigs[name] = sig;
   });
   props.setProperty('REKAP_TABS', JSON.stringify(names));
+  props.setProperty('REKAP_TSIG', JSON.stringify(sigs));
 }
 
 /** Dipanggil trigger edit: ubahan di tab Rekap diteruskan ke aplikasi (dengan pemeriksaan). */
