@@ -15,7 +15,7 @@
 const SH = { T: 'Guru', B: 'Booking', S: 'Pengaturan', W: 'Tunggu' };
 const W_COLS = ['id', 'teacherId', 'teacherName', 'studentClass', 'parentName', 'studentName', 'email', 'createdAt', 'status']; // daftar tunggu: status Menunggu / Diberi tahu
 // unit = bidang studi, kelas = keterangan level, classes = kelas yang diajar (dipisah "|")
-const T_COLS = ['id', 'name', 'unit', 'kelas', 'room', 'email', 'dates', 'start', 'end', 'duration', 'gap', 'active', 'classes', 'breakStart', 'breakEnd', 'modes', 'cat'];
+const T_COLS = ['id', 'name', 'unit', 'kelas', 'room', 'email', 'dates', 'start', 'end', 'duration', 'gap', 'active', 'classes', 'breakStart', 'breakEnd', 'modes', 'cat', 'meet'];
 // cat: 'kelas' = guru kelas, 'bidang' = guru bidang studi, 'tasmi' = tasmi
 const CATS = ['kelas', 'bidang', 'tasmi'];
 // modes: 'both' = tatap muka & online, 'online' = hanya online, 'offline' = hanya tatap muka
@@ -27,7 +27,7 @@ const B_COLS = ['code', 'teacherId', 'teacherName', 'room', 'date', 'time', 'end
 const DEFAULT_SETTINGS = {
   title: 'Pendaftaran PTI',
   subtitle: 'SD Binekas · Semester 1 TA 2026/2027',
-  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, Homeroom dan Subject Teachers akan menghubungi melalui video call WhatsApp.',
+  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link Google Meet dikirim otomatis ke email Anda setelah mendaftar.',
   open: 'true',
   publicUrl: '', // alamat halaman (mis. GitHub Pages). Kosong = pakai URL Web App Apps Script
   notifyEmail: 'pti.sdbinekas@gmail.com', // email panitia: semua notifikasi (booking baru, batal, minta pindah) masuk ke sini; juga jadi Reply-To email orang tua
@@ -113,7 +113,7 @@ function isiDataGuruBinekas() {
   C.filter(c => c !== '6 Parigel').forEach(c => {
     const nm = c.slice(2);
     list.push(Object.assign({}, base, { name: 'Kelas ' + nm, cat: 'kelas', unit: '', kelas: 'Level ' + c[0], classes: c, duration: '30', active: 'false' }));
-    list.push(Object.assign({}, base, { name: 'Tasmi ' + c, cat: 'tasmi', unit: '', kelas: 'Level ' + c[0], classes: c, duration: '15', active: 'false' }));
+    list.push(Object.assign({}, base, { name: 'Munaqosyah ' + c, cat: 'tasmi', unit: '', kelas: 'Level ' + c[0], classes: c, duration: '15', active: 'false' }));
   });
   const have = new Set(rows_(SH.T, T_COLS).map(t => t.name.toLowerCase()));
   list.forEach((t, i) => {
@@ -126,12 +126,20 @@ function isiDataGuruBinekas() {
 /* ================= API halaman orang tua (tanpa login) ================= */
 
 function getPublicData() {
-  const teachers = rows_(SH.T, T_COLS).filter(t => isOn_(t.active)).map(t => { const c = Object.assign({}, t); delete c.email; return c; });
+  const teachers = rows_(SH.T, T_COLS).filter(t => isOn_(t.active)).map(t => { const c = Object.assign({}, t); delete c.email; delete c.meet; return c; });
   const all = rows_(SH.B, B_COLS);
   const taken = Array.from(occupied_(all, ''));
   const st = getSettings_(); delete st.notifyEmail;
   return { settings: st, teachers: teachers, taken: taken, busy: busyList_(all, '') };
 }
+
+/** Link Google Meet guru, hanya untuk booking online (tidak pernah ikut data publik). */
+function meetOf_(b) {
+  if (!b || b.mode !== 'Online') return '';
+  const t = rows_(SH.T, T_COLS).find(x => x.id === b.teacherId);
+  return t && t.meet ? t.meet : '';
+}
+function withMeet_(b) { return b ? Object.assign({}, b, { meet: meetOf_(b) }) : b; }
 
 function createBooking(p) {
   const b = withLock_(() => saveBooking_(p || {}, { admin: false }));
@@ -139,13 +147,13 @@ function createBooking(p) {
   mailParent_(b, s, 'baru');
   mailSchool_(b, s, 'baru');
   if (t.email) mailTeacher_(b, t, s);
-  return b;
+  return withMeet_(b);
 }
 
 function findBooking(code, email) {
   const b = findOwn_(code, email);
   if (!b) throw new Error('Booking tidak ditemukan. Periksa kode dan email yang dipakai saat mendaftar.');
-  return b;
+  return withMeet_(b);
 }
 
 function cancelBooking(code, email) {
@@ -184,7 +192,7 @@ function requestReschedule(code, email, date, time, note) {
   const s = getSettings_();
   mailParent_(res, s, 'minta');
   mailAdmins_(res, s);
-  return res;
+  return withMeet_(res);
 }
 
 function cancelRequest(code, email) {
@@ -192,7 +200,7 @@ function cancelRequest(code, email) {
     const b = findOwn_(code, email);
     if (!b) throw new Error('Booking tidak ditemukan.');
     clearReq_(b); update_(SH.B, B_COLS, b);
-    return b;
+    return withMeet_(b);
   });
 }
 
@@ -226,7 +234,7 @@ function clash_(all, tid, date, s, e, ex) {
 /** Samakan baris munaqosyah dengan booking induknya (tanggal, jam akhir, data anak, status). */
 function syncPair_(b, all) {
   all.filter(x => x.pair === b.code).forEach(x => {
-    x.date = b.date; x.end = b.end; x.time = fromMin_(toMin_(b.end) - MUN);
+    x.date = b.date; x.time = b.end; x.end = fromMin_(toMin_(b.end) + MUN);
     ['parentName', 'studentName', 'studentClass', 'email', 'mode', 'status'].forEach(k => x[k] = b[k]);
     x.updatedAt = b.updatedAt;
     update_(SH.B, B_COLS, x);
@@ -280,6 +288,7 @@ function adminSaveTeacher(token, t) {
   rec.active = rec.active === 'false' ? 'false' : 'true';
   rec.modes = MODES.indexOf(rec.modes) >= 0 ? rec.modes : 'both';
   rec.cat = CATS.indexOf(rec.cat) >= 0 ? rec.cat : 'bidang';
+  if (rec.meet && !/^https:\/\/meet\.google\.com\/[a-z0-9-]+$/i.test(rec.meet)) throw new Error('Link Google Meet harus berbentuk https://meet.google.com/xxx-xxxx-xxx');
   return withLock_(() => {
     if (!rec.id) {
       rec.id = 'G' + Date.now().toString(36).toUpperCase();
@@ -735,14 +744,14 @@ function saveBooking_(p, opt) {
     update_(SH.B, B_COLS, b);
     return b;
   }
-  // Booking baru ke wali kelas: otomatis ikut jadwal munaqosyah (tasmi kelas itu) di 10 menit terakhir
+  // Booking baru ke wali kelas (bukan PPI): otomatis ikut jadwal munaqosyah kelas itu, 15 menit tepat setelah sesi homeroom
   let pb = null;
-  if (catOf_(t) === 'kelas') {
+  if (catOf_(t) === 'kelas' && !ppi) {
     const m = allT.find(x => catOf_(x) === 'tasmi' && isOn_(x.active) && clsList_(x).indexOf(studentClass) >= 0);
     if (m) {
-      const ms = fromMin_(toMin_(slot.end) - MUN);
-      if (!clash_(all, m.id, slot.date, ms, slot.end, '')) {
-        pb = Object.assign({}, b, { code: newCode_(all.concat([b])), teacherId: m.id, teacherName: m.name, room: m.room || '', time: ms,
+      const ms = slot.end, me = fromMin_(toMin_(slot.end) + MUN);
+      if (!clash_(all, m.id, slot.date, ms, me, '')) {
+        pb = Object.assign({}, b, { code: newCode_(all.concat([b])), teacherId: m.id, teacherName: m.name, room: m.room || '', time: ms, end: me,
           topic: 'Munaqosyah (bagian dari sesi ' + t.name + ')', pair: b.code, ppi: '', munTime: '', munName: '' });
         b.munTime = ms; b.munName = m.name;
       }
@@ -767,7 +776,7 @@ function findOwn_(code, email) {
   return rows_(SH.B, B_COLS).find(b => b.code === code && b.email.toLowerCase() === email) || null;
 }
 
-const MUN = 10; // menit munaqosyah di akhir sesi homeroom
+const MUN = 15; // menit munaqosyah: tepat setelah sesi homeroom 15 menit (siswa PPI tidak ikut)
 function catOf_(t) { return CATS.indexOf(t.cat) >= 0 ? t.cat : 'bidang'; }
 function clsList_(t) { return String(t.classes || '').split('|').map(x => x.trim()).filter(Boolean); }
 function teachesC_(t, c) { const l = clsList_(t); return !l.length || l.indexOf(c) >= 0; }
@@ -812,7 +821,7 @@ function teacherSchedule(id, key) {
   const list = rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif' && b.teacherId === id)
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
     .map(b => ({ date: b.date, time: b.time, end: b.end, parentName: b.parentName, studentName: b.studentName, studentClass: b.studentClass, mode: b.mode, topic: b.topic, ppi: b.ppi, attend: b.attend, munName: b.munName || '' }));
-  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room }, bookings: list };
+  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room, meet: t.meet || '' }, bookings: list };
 }
 function durFor_(t, ppi) { return catOf_(t) === 'kelas' ? (ppi ? 30 : 15) : (parseInt(t.duration, 10) || 15); } // slot tampil 15 menit; sesi wali kelas bergeser tiap 15 menit
 function slotsFor_(t, dur, only) {
@@ -909,7 +918,8 @@ function mailParent_(b, s, kind, note) {
   if (!b || !b.email) return false;
   const k = MAIL[kind] || MAIL.baru, url = appUrl_();
   const cekUrl = url ? url + '?view=cek&code=' + encodeURIComponent(b.code) : '';
-  const tempat = b.mode === 'Online' ? 'Online (guru menghubungi lewat video call WhatsApp)' : (b.room || 'Di sekolah');
+  const meet = meetOf_(b);
+  const tempat = b.mode === 'Online' ? (meet ? 'Online (Google Meet)' : 'Online (link Google Meet dikirim guru)') : (b.room || 'Di sekolah');
   let inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 18px">Halo <b>' + h_(b.parentName) + '</b>,<br>' + h_(k.lead) + '</p>';
   if (kind !== 'batal') {
     inner += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3fc;border-radius:14px;margin:0 0 18px"><tr><td style="padding:18px 20px">' +
@@ -932,14 +942,15 @@ function mailParent_(b, s, kind, note) {
   inner += '<div style="margin:20px 0 10px">';
   if (kind === 'batal') inner += url ? btn_(url, 'Pilih jadwal baru', true) : '';
   else {
-    inner += btn_(gcal_(b), 'Tambah ke Google Calendar', true);
+    if (meet) inner += btn_(meet, 'Buka Google Meet', true);
+    inner += btn_(gcal_(b), 'Tambah ke Google Calendar', !meet);
     if (cekUrl) inner += btn_(cekUrl, kind === 'minta' ? 'Lihat status permintaan' : 'Cek / ubah jadwal', false);
   }
   inner += '</div>';
 
   const text = 'Halo ' + b.parentName + ',\n\n' + k.lead + '\n\n' + detail_(b) +
     (kind === 'minta' && b.reqDate ? '\nDiminta pindah ke: ' + tgl_(b.reqDate) + ', ' + b.reqTime + '–' + b.reqEnd + ' WIB' : '') +
-    (note ? '\n\nCatatan admin: ' + note : '') + (s.info && kind !== 'batal' ? '\n\n' + s.info : '') +
+    (meet ? '\n\nLink Google Meet: ' + meet : '') + (note ? '\n\nCatatan admin: ' + note : '') + (s.info && kind !== 'batal' ? '\n\n' + s.info : '') +
     (cekUrl ? '\n\nCek atau ubah jadwal: ' + cekUrl : '') + (s.contact ? '\n\nKontak admin: ' + s.contact : '') + '\n\nTerima kasih.';
   try {
     send_({ to: b.email, name: s.title || 'PTI', subject: k.subject + ' ' + b.code + ' — ' + tgl_(b.date) + ' ' + b.time,

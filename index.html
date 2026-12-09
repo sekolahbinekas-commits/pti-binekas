@@ -263,7 +263,7 @@ const MODEL={both:'Tatap muka & online',online:'Hanya online',offline:'Hanya tat
 const modesOf=t=>MODEL[t.modes]?t.modes:'both';
 const modeFor=(t,w)=>modesOf(t)==='online'?'Online':modesOf(t)==='offline'?'Tatap muka':(w==='Online'?'Online':'Tatap muka');
 const normDates=v=>[...new Set(String(v||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().join(',');
-const CATL={kelas:'Guru kelas',bidang:'Guru bidang studi',tasmi:'Tasmi'};const CATS=['kelas','bidang','tasmi'];
+const CATL={kelas:'Guru kelas',bidang:'Guru bidang studi',tasmi:'Munaqosyah'};const CATS=['kelas','bidang','tasmi'];
 const catOf=t=>CATL[t.cat]?t.cat:'bidang';
 const clsOf=t=>String(t.classes||'').split('|').map(x=>x.trim()).filter(Boolean);
 const clsSort=a=>a.sort((x,y)=>((ALLC.indexOf(x)+1)||99)-((ALLC.indexOf(y)+1)||99)||x.localeCompare(y));
@@ -279,7 +279,7 @@ const forCls=(t,cls,s)=>{const c=cfgAll(s)[cls];if(!c)return t;const r={...t},ok
   if(c.nb){r.breakStart='';r.breakEnd='';r.breakStart2='';r.breakEnd2=''}else{if(ok(c.bs)&&ok(c.be)){r.breakStart=c.bs;r.breakEnd=c.be}if(ok(c.bs2)&&ok(c.be2)){r.breakStart2=c.bs2;r.breakEnd2=c.be2}}return r};
 
 /* ---------- Aturan hari & durasi PTI ---------- */
-const MUN=10;/* menit munakosyah di akhir sesi wali kelas */
+const MUN=15;/* menit munaqosyah: tepat setelah sesi homeroom 15 menit (PPI tidak ikut) */
 const teachesC=(t,c)=>!clsOf(t).length||clsOf(t).includes(c);
 const lvOfC=c=>+String(c||'')[0]||0;
 /* Wali kelas: level ganjil di hari pertama, genap di hari kedua. Bidang studi: kebalikannya. Hanya berlaku bila ada >=2 tanggal. */
@@ -297,9 +297,9 @@ const Mock=(()=>{
   const lv=(a,b)=>ALLC.filter(c=>+c[0]>=a&&+c[0]<=b).join('|');
   const G=[['Pak Anggi','Sport','Level 1–3',1,3],['Pak Yopi','Music','Level 1–4',1,4],['Pak Agam','Sport','Level 4–6',4,6],['Pak Aldy','Music','Level 5–6',5,6],['Bu Irena Putri','Berenang','Perempuan · Level 1–6',1,6],['Pak Riffa','Berenang','Laki-laki · Level 3–4',3,4],['Pak Teguh','Religion','Level 5–6',5,6],['Bu Tirani','Religion','Level 1–2',1,2],['Pak Yana','Budaya Jawa Barat','Level 1–6',1,6],['Bu Pirda','Religion','Level 3–4',3,4],['Ms Devina','English','Level 1–4',1,4],['Ms Indah','English','Level 5–6',5,6]];
   const seed=()=>({admins:{'admin@contoh.com':'binekas123'},tokens:{},
-    settings:{title:'Pendaftaran PTI',subtitle:'SD Binekas · Semester 1 TA 2026/2027',info:'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, Homeroom dan Subject Teachers akan menghubungi melalui video call WhatsApp.',open:'true',notifyEmail:'pti.sdbinekas@gmail.com',contact:'TU SD Binekas · pti.sdbinekas@gmail.com'},
+    settings:{title:'Pendaftaran PTI',subtitle:'SD Binekas · Semester 1 TA 2026/2027',info:'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link Google Meet dikirim otomatis ke email Anda setelah mendaftar.',open:'true',notifyEmail:'pti.sdbinekas@gmail.com',contact:'TU SD Binekas · pti.sdbinekas@gmail.com'},
     teachers:(()=>{const base={room:'',email:'',dates:'2026-12-21,2026-12-22',start:'08:00',end:'16:00',gap:'0',breakStart:'11:30',breakEnd:'12:30',modes:'both'};const L=G.map((g,i)=>({...base,id:'G'+(i+1),cat:'bidang',name:g[0],unit:g[1],kelas:g[2],classes:lv(g[3],g[4]),duration:'15',active:'true'}));
-      ALLC.filter(c=>c!=='6 Parigel').forEach((c,i)=>{L.push({...base,id:'K'+(i+1),cat:'kelas',name:'Kelas '+c.slice(2),unit:'',kelas:'Level '+c[0],classes:c,duration:'30',active:'true'});L.push({...base,id:'T'+(i+1),cat:'tasmi',name:'Tasmi '+c,unit:'',kelas:'Level '+c[0],classes:c,duration:'10',active:'true'})});return L})(),
+      ALLC.filter(c=>c!=='6 Parigel').forEach((c,i)=>{L.push({...base,id:'K'+(i+1),cat:'kelas',name:'Kelas '+c.slice(2),unit:'',kelas:'Level '+c[0],classes:c,duration:'30',active:'true'});L.push({...base,id:'T'+(i+1),cat:'tasmi',name:'Munaqosyah '+c,unit:'',kelas:'Level '+c[0],classes:c,duration:'15',active:'true'})});return L})(),
     bookings:[
       {code:'PTI-7KQ2',teacherId:'G3',teacherName:'Pak Agam',room:'',date:'2026-12-21',time:'08:00',end:'08:15',parentName:'Ibu Maya',studentName:'Arka',studentClass:'5 Rucita',email:'maya@contoh.com',mode:'Tatap muka',topic:'Perkembangan stamina',status:'Aktif',createdAt:'2026-12-02 19:10',updatedAt:''},
       {code:'PTI-M4D8',teacherId:'G3',teacherName:'Pak Agam',room:'',date:'2026-12-21',time:'08:30',end:'08:45',parentName:'Bapak Yoga',studentName:'Kirana',studentClass:'4 Jatmika',email:'yoga@contoh.com',mode:'Online',topic:'',status:'Aktif',createdAt:'2026-12-02 20:41',updatedAt:'',reqDate:'2026-12-22',reqTime:'13:00',reqEnd:'13:15',reqNote:'Tanggal 21 ada acara kantor',reqAt:'2026-12-03 08:10'},
@@ -316,7 +316,8 @@ const Mock=(()=>{
   const iv=ex=>{const o=[];db.bookings.forEach(b=>{if(b.status!=='Aktif'||b.code===ex||(ex&&b.pair===ex))return;o.push([b.teacherId,b.date,toMin(b.time),toMin(b.end)]);if(b.reqDate)o.push([b.teacherId,b.reqDate,toMin(b.reqTime),toMin(b.reqEnd)])});return o};
   const clash=(tid,d,s,e,ex)=>iv(ex).some(x=>x[0]===tid&&x[1]===d&&x[2]<toMin(e)&&toMin(s)<x[3]);
   const act=()=>db.teachers.filter(x=>isOn(x.active));
-  const syncPair=b=>db.bookings.filter(x=>x.pair===b.code).forEach(x=>{x.date=b.date;x.end=b.end;x.time=fromMin(toMin(b.end)-MUN);['parentName','studentName','studentClass','email','mode','status'].forEach(k=>x[k]=b[k]);x.updatedAt=b.updatedAt;b.munTime=x.time;b.munName=x.teacherName});
+  const wm=b=>{const t=db.teachers.find(x=>x.id===b.teacherId);return{...cp(b),meet:b.mode==='Online'&&t?t.meet||'':''}};
+  const syncPair=b=>db.bookings.filter(x=>x.pair===b.code).forEach(x=>{x.date=b.date;x.time=b.end;x.end=fromMin(toMin(b.end)+MUN);['parentName','studentName','studentClass','email','mode','status'].forEach(k=>x[k]=b[k]);x.updatedAt=b.updatedAt;b.munTime=x.time;b.munName=x.teacherName});
   const occ=ex=>{const o=new Set();db.bookings.forEach(b=>{if(b.status!=='Aktif'||b.code===ex)return;o.add(key(b.teacherId,b.date,b.time));if(b.reqDate)o.add(key(b.teacherId,b.reqDate,b.reqTime))});return o};
   const clr=b=>{b.reqDate=b.reqTime=b.reqEnd=b.reqNote=b.reqAt=''};
   function saveB(p,admin){
@@ -333,15 +334,15 @@ const Mock=(()=>{
     if(clash(t.id,s.date,s.time,s.end,code))throw new Error(admin?'Jam ini sudah dipakai booking lain.':'Maaf, jam ini baru saja diambil orang tua lain. Silakan pilih jam lain.');
     if(!admin){const dup=db.bookings.find(b=>b.status==='Aktif'&&b.teacherId===t.id&&b.email===em&&b.studentName.trim().toLowerCase()===sn.toLowerCase());if(dup)throw new Error('Anda sudah punya jadwal dengan guru ini (kode '+dup.code+'). Batalkan dulu di menu Cek / batalkan jika ingin ganti jam.')}
     const b={code:old?old.code:newCode(),teacherId:t.id,teacherName:t.name,room:t.room||'',date:s.date,time:s.time,end:s.end,parentName:pn,studentName:sn,studentClass:p.studentClass,email:em,mode:modeFor(t,p.mode),topic:String(p.topic||'').trim(),status:'Aktif',ppi:ppi?'Ya':'',createdAt:old?old.createdAt:now(),updatedAt:old?now():''};
-    if(old){['reqDate','reqTime','reqEnd','reqNote','reqAt','munTime','munName'].forEach(k=>b[k]=old[k]||'');if(b.reqDate===b.date&&b.reqTime===b.time)clr(b);Object.assign(old,b);syncPair(old);save();return cp(old)}
+    if(old){['reqDate','reqTime','reqEnd','reqNote','reqAt','munTime','munName'].forEach(k=>b[k]=old[k]||'');if(b.reqDate===b.date&&b.reqTime===b.time)clr(b);Object.assign(old,b);syncPair(old);save();return wm(old)}
     db.bookings.push(b);
-    if(catOf(t)==='kelas'){const m=act().find(x=>catOf(x)==='tasmi'&&clsOf(x).includes(p.studentClass));if(m){const ms=fromMin(toMin(s.end)-MUN);
-      if(!clash(m.id,s.date,ms,s.end,'')){db.bookings.push({...b,code:newCode(),teacherId:m.id,teacherName:m.name,room:m.room||'',time:ms,topic:'Munakosyah (bagian dari sesi '+t.name+')',pair:b.code,ppi:''});b.munTime=ms;b.munName=m.name}}}
-    save();return cp(b)}
+    if(catOf(t)==='kelas'&&!ppi){const m=act().find(x=>catOf(x)==='tasmi'&&clsOf(x).includes(p.studentClass));if(m){const ms=s.end,me=fromMin(toMin(s.end)+MUN);
+      if(!clash(m.id,s.date,ms,me,'')){db.bookings.push({...b,code:newCode(),teacherId:m.id,teacherName:m.name,room:m.room||'',time:ms,end:me,topic:'Munaqosyah (bagian dari sesi '+t.name+')',pair:b.code,ppi:''});b.munTime=ms;b.munName=m.name}}}
+    save();return wm(b)}
   return{
-    getPublicData:()=>cp({settings:db.settings,teachers:db.teachers.filter(t=>isOn(t.active)).map(({email,...t})=>t),taken:[...occ('')],busy:iv('')}),
+    getPublicData:()=>cp({settings:db.settings,teachers:db.teachers.filter(t=>isOn(t.active)).map(({email,meet,...t})=>t),taken:[...occ('')],busy:iv('')}),
     createBooking:p=>saveB(p,false),
-    findBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan. Periksa kode dan email yang dipakai saat mendaftar.');return cp(b)},
+    findBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan. Periksa kode dan email yang dipakai saat mendaftar.');return wm(b)},
     cancelBooking(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return cp(b)},
     adminLogin(e,p){e=String(e||'').trim().toLowerCase();if(db.admins[e]!==p)throw new Error('Email atau password salah.');const t=Math.random().toString(36).slice(2)+Date.now();db.tokens[t]=e;save();return{token:t,email:e}},
     adminLogout(t){delete db.tokens[t];save();return true},
@@ -363,8 +364,8 @@ const Mock=(()=>{
     adminDeleteAdmin(tk,e){const me=auth(tk);if(e===me)throw new Error('Tidak bisa menghapus akun yang sedang dipakai.');delete db.admins[e];save();return true},
     requestReschedule(c,e,d,h,n){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');if(b.status!=='Aktif')throw new Error('Booking ini sudah dibatalkan.');if(b.reqDate)throw new Error('Masih ada permintaan pindah yang menunggu admin.');
       const t=db.teachers.find(x=>x.id===b.teacherId);const s=t&&slotsFor(forCls(t,b.studentClass,db.settings),toMin(b.end)-toMin(b.time),dayFor(act(),catOf(t),b.studentClass)).find(x=>x.date===d&&x.time===h);if(!s)throw new Error('Jam tersebut tidak tersedia.');if(s.date===b.date&&s.time===b.time)throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
-      if(clash(t.id,s.date,s.time,s.end,b.code))throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');Object.assign(b,{reqDate:s.date,reqTime:s.time,reqEnd:s.end,reqNote:String(n||'').trim(),reqAt:now()});save();return cp(b)},
-    cancelRequest(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');clr(b);save();return cp(b)},
+      if(clash(t.id,s.date,s.time,s.end,b.code))throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');Object.assign(b,{reqDate:s.date,reqTime:s.time,reqEnd:s.end,reqNote:String(n||'').trim(),reqAt:now()});save();return wm(b)},
+    cancelRequest(c,e){const b=own(c,e);if(!b)throw new Error('Booking tidak ditemukan.');clr(b);save();return wm(b)},
     adminResolveRequest(tk,c,ok){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b||!b.reqDate)throw new Error('Permintaan tidak ditemukan atau sudah diproses.');
       if(ok){if(clash(b.teacherId,b.reqDate,b.reqTime,b.reqEnd,b.code))throw new Error('Jam yang diminta sudah terpakai booking lain.');b.date=b.reqDate;b.time=b.reqTime;b.end=b.reqEnd}b.updatedAt=now();clr(b);syncPair(b);save();return true},
     adminBulk(tk,target,field,value){auth(tk);if(field==='active')value=String(value)==='false'?'false':'true';if(field==='dates'){value=normD(value);if(!value)throw new Error('Pilih minimal satu tanggal.')}let n=0;db.teachers.forEach(t=>{if(!matchT(t,target))return;const cur=field==='modes'?modesOf(t):field==='dates'?normD(t.dates):(isOn(t.active)?'true':'false');if(cur!==value){t[field]=value;n++}});save();return n},
@@ -391,7 +392,7 @@ function busy(btn,on,label){if(!btn)return;if(on){btn.dataset.l=btn.textContent;
 function copy(text,ok){navigator.clipboard.writeText(text).then(()=>toast(ok||'Disalin')).catch(()=>toast('Tidak bisa menyalin otomatis. Salin manual: '+text,1))}
 function gcal(b){const d=b.date.replace(/-/g,'');const q=new URLSearchParams({action:'TEMPLATE',text:'PTI dengan '+b.teacherName,dates:d+'T'+b.time.replace(':','')+'00/'+d+'T'+b.end.replace(':','')+'00',ctz:'Asia/Jakarta',details:'Kode booking: '+b.code+'\nAnak: '+b.studentName+' ('+b.studentClass+')\nMode: '+b.mode,location:b.room||''});return 'https://calendar.google.com/calendar/render?'+q}
 function shownEndB(b){const t=(typeof S!=='undefined'&&S.teachers||[]).find(x=>x.id===b.teacherId);return t&&!b.pair?shownEnd(t,b,b.ppi==='Ya'):b.end}
-function detail(b){return `<dl class="det"><dt>Guru</dt><dd>${esc(b.teacherName)}</dd><dt>Hari</dt><dd>${esc(fmtDate(b.date))}</dd><dt>Jam</dt><dd>${esc(b.time)}–${esc(shownEndB(b))} WIB</dd>${b.ppi==='Ya'?'<dt>PPI</dt><dd>Tambah 15 menit di ruangan lain (total 45 menit)</dd>':''}${b.munTime?`<dt>Rincian</dt><dd>Homeroom ${esc(b.time)}–${esc(b.munTime)}, munaqosyah ${esc(b.munTime)}–${esc(b.end)}${b.munName?' ('+esc(b.munName)+')':''}</dd>`:''}<dt>Tempat</dt><dd>${esc(b.mode==='Online'?'Online (link dikirim guru)':(b.room||'Di sekolah'))}</dd><dt>Anak</dt><dd>${esc(b.studentName)} · ${esc(b.studentClass)}</dd><dt>Orang tua</dt><dd>${esc(b.parentName)}</dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.topic?`<dt>Topik</dt><dd>${esc(b.topic)}</dd>`:''}</dl>`}
+function detail(b){return `<dl class="det"><dt>Guru</dt><dd>${esc(b.teacherName)}</dd><dt>Hari</dt><dd>${esc(fmtDate(b.date))}</dd><dt>Jam</dt><dd>${esc(b.time)}–${esc(shownEndB(b))} WIB</dd>${b.ppi==='Ya'?'<dt>PPI</dt><dd>Tambah 15 menit di ruangan lain (total 45 menit)</dd>':''}${b.munTime?`<dt>Rincian</dt><dd>Homeroom ${esc(b.time)}–${esc(b.munTime)}, munaqosyah ${esc(b.munTime)}–${esc(fromMin(toMin(b.munTime)+MUN))}${b.munName?' ('+esc(b.munName)+')':''}</dd>`:''}<dt>Tempat</dt><dd>${b.mode==='Online'?(b.meet?`Online · <a href="${esc(b.meet)}" target="_blank" rel="noopener">${esc(b.meet)}</a>`:'Online (link Google Meet dikirim ke email)'):esc(b.room||'Di sekolah')}</dd><dt>Anak</dt><dd>${esc(b.studentName)} · ${esc(b.studentClass)}</dd><dt>Orang tua</dt><dd>${esc(b.parentName)}</dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.topic?`<dt>Topik</dt><dd>${esc(b.topic)}</dd>`:''}</dl>`}
 function tHead(t,extra){return `<span class="av">${esc(initials(t.name))}</span><span class="tinfo"><b>${esc(t.name)}</b><small>${esc(extra)}</small></span>`}
 
 const PAGE=(()=>{const s=typeof SRV_PAGE==='string'?SRV_PAGE:'';if(location.hash.indexOf('#guru=')===0)return()=>'guru';if(s==='admin'||s==='parent')return()=>s;return()=>location.hash==='#admin'?'admin':location.hash.indexOf('#guru=')===0?'guru':'parent'})();
@@ -446,7 +447,7 @@ function renderForm(){const t=T(),s=selSlot();if(!t||!s)return go(2);
   $('#idSum').innerHTML=`<span><b>${esc($('#pName').value)}</b> · ${esc($('#sName').value)} (${esc($('#sClass').value)}) · ${esc($('#pEmail').value)}</span><button type="button" class="link" data-go="0">Ubah data</button>`;
   $('#pickS').innerHTML=tHead(t,fmtDate(s.date)+' · '+s.time+'–'+shownEnd(t,s,S.ppi)+' WIB')+'<button class="link" data-go="2">Ubah</button>';
   const md=modesOf(t);$$('input[name=mode]').forEach(r=>{const off=(md==='online'&&r.value!=='Online')||(md==='offline'&&r.value!=='Tatap muka');r.disabled=off;r.closest('label').querySelector('.mnote').textContent=off?'Tidak tersedia untuk guru ini':'';if(md!=='both')r.checked=!off});
-  $('#modeHint').hidden=md==='both';$('#modeHint').textContent=md==='online'?t.name+' hanya menerima PTI secara online. Guru akan menghubungi melalui video call WhatsApp.':t.name+' hanya menerima PTI tatap muka di sekolah.'}
+  $('#modeHint').hidden=md==='both';$('#modeHint').textContent=md==='online'?t.name+' hanya menerima PTI secara online. Link Google Meet dikirim otomatis ke email Anda setelah mendaftar.':t.name+' hanya menerima PTI tatap muka di sekolah.'}
 function renderId(){const P=S.prof;if(P){[['#pName','parentName'],['#pEmail','email'],['#sName','studentName']].forEach(([id,k])=>{if(!$(id).value)$(id).value=P[k]||''})}
   const cls=clsSort([...new Set(S.teachers.filter(t=>catOf(t)!=='tasmi').flatMap(clsOf))]),cur=[$('#sClass').value,S.kc,childClass()].find(c=>c&&cls.includes(c))||'';
   $('#sClass').innerHTML='<option value="">Silakan pilih</option>'+cls.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
@@ -645,6 +646,7 @@ function renderAG(){const box=$('#a-g'),D=A.D;
     <label class="f"><span>Ruang atau link</span><input type="text" id="gr" value="${esc(t.room)}" placeholder="Ruang guru / lapangan"></label></div>
     <div class="f"><span>Kelas yang diajar</span><div class="pills" id="gcl">${ALLC.map(c=>`<label><input type="checkbox" value="${esc(c)}" ${clsOf(t).includes(c)?'checked':''}> ${esc(c)}</label>`).join('')}</div><span class="hint">Kosongkan semua jika guru terbuka untuk semua kelas.</span></div>
     <label class="f"><span>Email guru</span><input type="email" id="ge" value="${esc(t.email)}" placeholder="Opsional: guru dapat email setiap ada booking baru"></label>
+    <label class="f"><span>Link Google Meet</span><input type="url" id="gme" value="${esc(t.meet||'')}" placeholder="https://meet.google.com/xxx-xxxx-xxx (dikirim ke orang tua yang daftar online)"></label>
     <div class="f"><span>Tanggal PTI</span><div class="row"><input type="date" id="gdi" style="max-width:220px"><button class="btn ghost sm" id="gda">Tambah tanggal</button></div><div class="pills">${ds.map(d=>`<span>${esc(fmtShort(d))}<button data-rd="${esc(d)}" aria-label="Hapus tanggal">×</button></span>`).join('')||'<span style="padding-right:12px">Belum ada tanggal</span>'}</div></div>
     <div class="grid2"><label class="f"><span>Jam mulai</span><input type="time" id="gs" value="${esc(t.start)}"></label><label class="f"><span>Jam selesai</span><input type="time" id="gend" value="${esc(t.end)}"></label>
     <label class="f"><span>Durasi per sesi (menit)</span><input type="number" id="gdu" min="5" step="5" value="${esc(t.duration)}"></label><label class="f"><span>Jeda antar sesi (menit)</span><input type="number" id="gg" min="0" step="5" value="${esc(t.gap)}"></label>
@@ -670,9 +672,9 @@ function renderAG(){const box=$('#a-g'),D=A.D;
   <div class="tabs" style="margin-bottom:10px">${[['all','Semua'],...CATS.map(c=>[c,CATL[c]])].map(x=>`<button class="chip ${gc===x[0]?'on':''}" data-gcat="${x[0]}">${x[1]}</button>`).join('')}</div>
   ${shown.length?`<table class="stack"><thead><tr><th>Aktif</th><th>Guru</th><th>Kelas / level</th><th>Mode</th><th>Jadwal</th><th>Terisi</th><th></th></tr></thead><tbody>${shown.map(t=>{const sl=slotsFor(t);const n=D.bookings.filter(b=>b.teacherId===t.id&&b.status==='Aktif').length;
     return `<tr><td><label class="sw"><input type="checkbox" data-act="${esc(t.id)}" ${isOn(t.active)?'checked':''} aria-label="Aktifkan ${esc(t.name)}"><span>${isOn(t.active)?'Aktif':'Tidak aktif'}</span></label></td><td><b>${esc(t.name)}</b><br><small class="muted">${esc(catOf(t)==='bidang'?t.unit:CATL[catOf(t)])}</small></td><td>${esc(t.kelas)}<br><small class="muted">${clsOf(t).length===1?esc(clsOf(t)[0]):(clsOf(t).length||'Semua')+' kelas'}</small></td><td><span class="badge ${modesOf(t)==='both'?'':'x'}" style="${modesOf(t)==='online'?'background:#fff3cd;color:#7a5200':''}">${esc(MODEL[modesOf(t)])}</span></td><td><small>${esc(String(t.dates||'').split(',').filter(Boolean).sort().map(fmtShort).join(', '))}</small><br><span class="t" style="font-weight:700">${esc(t.start)}–${esc(t.end)}</span> <small class="muted">· ${esc(t.duration)} mnt</small></td><td class="t">${n}/${sl.length}</td><td class="acts"><button class="link" data-ge="${esc(t.id)}">Ubah</button><button class="link red" data-gx="${esc(t.id)}">Hapus</button></td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Belum ada guru di kategori ini.</p>'}</div>`}
-function readTEdit(){Object.assign(A.tedit,{cat:$('#gc').value,name:$('#gn').value.trim(),unit:$('#gu').value.trim(),kelas:$('#gk').value.trim(),room:$('#gr').value.trim(),email:$('#ge').value.trim(),start:$('#gs').value||'08:00',end:$('#gend').value||'16:00',duration:String(Math.max(5,+$('#gdu').value||15)),gap:String(Math.max(0,+$('#gg').value||0)),breakStart:$('#gbs').value,breakEnd:$('#gbe').value,classes:$$('#gcl input:checked').map(x=>x.value).join('|'),modes:$('#gmo').value,active:$('#ga').checked?'true':'false'})}
+function readTEdit(){Object.assign(A.tedit,{cat:$('#gc').value,name:$('#gn').value.trim(),unit:$('#gu').value.trim(),kelas:$('#gk').value.trim(),room:$('#gr').value.trim(),email:$('#ge').value.trim(),meet:($('#gme')||{value:''}).value.trim(),start:$('#gs').value||'08:00',end:$('#gend').value||'16:00',duration:String(Math.max(5,+$('#gdu').value||15)),gap:String(Math.max(0,+$('#gg').value||0)),breakStart:$('#gbs').value,breakEnd:$('#gbe').value,classes:$$('#gcl input:checked').map(x=>x.value).join('|'),modes:$('#gmo').value,active:$('#ga').checked?'true':'false'})}
 $('#a-g').addEventListener('click',async e=>{const id=e.target.id;
-  if(id==='gadd'){A.tedit={id:'',cat:A.gcat&&A.gcat!=='all'?A.gcat:'bidang',name:'',unit:'',kelas:'',classes:'',room:'',email:'',dates:'',start:'08:00',end:'16:00',duration:'15',gap:'0',breakStart:'11:30',breakEnd:'12:30',active:'true',modes:'both'};renderAG()}
+  if(id==='gadd'){A.tedit={id:'',cat:A.gcat&&A.gcat!=='all'?A.gcat:'bidang',name:'',unit:'',kelas:'',classes:'',room:'',email:'',meet:'',dates:'',start:'08:00',end:'16:00',duration:'15',gap:'0',breakStart:'11:30',breakEnd:'12:30',active:'true',modes:'both'};renderAG()}
   const ge=e.target.closest('[data-ge]');if(ge){A.tedit={...A.D.teachers.find(t=>t.id===ge.dataset.ge)};renderAG()}
   if(id==='gcancel'){A.tedit=null;renderAG()}
   if(id==='bda'){const v=$('#bdi').value;if(!v)return toast('Pilih tanggal dulu',1);A.btg=$('#btg').value;A.bact='dates|';A.bdates=[...new Set((A.bdates?A.bdates.split(','):[]).concat(v))].sort().join(',');renderAG()}
