@@ -586,10 +586,10 @@ function fileInfo_(file) {
 
 /** Kelompokkan per guru per tanggal. empty = sertakan jam kosong (berguna sebagai daftar hadir). */
 function groups_(teachers, list, onlyDate, empty) {
-  const out = [];
+  const out = [], actT = rows_(SH.T, T_COLS).filter(x => isOn_(x.active));
   teachers.forEach(t => {
     const mine = list.filter(b => b.teacherId === t.id);
-    const slots = slotsFor_(t);
+    const slots = slotsOfTeacher_(t, actT);
     let dates = Array.from(new Set((empty ? slots.map(x => x.date) : []).concat(mine.map(b => b.date)))).sort();
     if (onlyDate) dates = dates.filter(d => d === onlyDate);
     dates.forEach(date => {
@@ -858,8 +858,18 @@ function teacherSchedule(id, key) {
   const s = getSettings_();
   const list = rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif' && b.teacherId === id)
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-    .map(b => ({ date: b.date, time: b.time, end: b.end, parentName: b.parentName, studentName: b.studentName, studentClass: b.studentClass, mode: b.mode, topic: b.topic, ppi: b.ppi, attend: b.attend, munName: b.munName || '' }));
-  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room, meet: catOf_(t) === 'bidang' ? (t.meet || '') : '' }, bookings: list };
+    .map(b => ({ date: b.date, time: b.time, end: b.end, parentName: b.parentName, studentName: b.studentName, studentClass: b.studentClass, mode: b.mode, topic: b.topic, code: b.code, ppi: b.ppi, attend: b.attend, munName: b.munName || '' }));
+  const slots = slotsOfTeacher_(t, rows_(SH.T, T_COLS).filter(x => isOn_(x.active))).map(x => ({ date: x.date, time: x.time, end: x.end }));
+  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room, meet: catOf_(t) === 'bidang' ? (t.meet || '') : '' }, bookings: list, slots: slots };
+}
+/** Jam (slot) milik satu guru: homeroom per 15 menit, ikut pengaturan & hari per kelas bila gurunya satu kelas. */
+function slotsOfTeacher_(t, actT) {
+  if (catOf_(t) === 'tasmi') { // munaqosyah mengikuti jam homeroom kelas yang sama, bergeser 15 menit (08:00 homeroom -> 08:15 munaqosyah)
+    const key = String(t.classes || ''), k = rows_(SH.T, T_COLS).find(x => catOf_(x) === 'kelas' && String(x.classes || '') === key);
+    if (k) return slotsOfTeacher_(k, actT).map(x => ({ date: x.date, time: fromMin_(toMin_(x.time) + MUN), end: fromMin_(toMin_(x.end) + MUN) }));
+  }
+  const cl = String(t.classes || '').split('|').map(x => x.trim()).filter(Boolean);
+  return slotsFor_(cl.length === 1 ? forCls_(t, cl[0]) : t, durFor_(t, false), cl.length === 1 ? dayFor_(actT, catOf_(t), cl[0]) : '');
 }
 function durFor_(t, ppi) { return catOf_(t) === 'kelas' ? (ppi ? 30 : 15) : (parseInt(t.duration, 10) || 15); } // slot tampil 15 menit; sesi wali kelas bergeser tiap 15 menit
 function slotsFor_(t, dur, only) {
