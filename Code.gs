@@ -197,7 +197,7 @@ function requestReschedule(code, email, date, time, note) {
     if (slot.date === b.date && slot.time === b.time) throw new Error('Itu jadwal Anda yang sekarang. Pilih jam lain.');
     const allB = rows_(SH.B, B_COLS);
     if (clash_(allB, t.id, slot.date, slot.time, slot.end, b.code)) throw new Error('Maaf, jam ini sudah diambil. Silakan pilih jam lain.');
-    const ov = parentClash_(allB, String(b.email).toLowerCase(), slot.date, slot.time, fromMin_(toMin_(slot.end) + (catOf_(t) === 'kelas' && b.ppi !== 'Ya' ? MUN : 0)), b.code);
+    const ov = parentClash_(allB, String(b.email).toLowerCase(), slot.date, slot.time, fromMin_(toMin_(slot.end) + (catOf_(t) === 'kelas' ? MUN : 0)), b.code);
     if (ov) throw new Error('Jam ini bertabrakan dengan jadwal Anda yang lain: ' + ov.teacherName + ' pukul ' + ov.time + '–' + ov.end + '. Pilih jam lain.');
     b.reqDate = slot.date; b.reqTime = slot.time; b.reqEnd = slot.end; b.reqNote = clean_(note, 300); b.reqAt = now_();
     update_(SH.B, B_COLS, b);
@@ -789,7 +789,7 @@ function saveBooking_(p, opt) {
     const dup = all.find(x => x.status === 'Aktif' && !x.pair && x.code !== code && x.teacherId === t.id && String(x.email).toLowerCase() === email &&
       String(x.studentClass) === studentClass);
     if (dup) throw new Error('Anda sudah terdaftar dengan ' + t.name + ' untuk kelas ' + studentClass + ' (' + tgl_(dup.date) + ', ' + dup.time + '). Untuk mengganti jam, buka menu Cek / batalkan lalu ajukan pindah jadwal.');
-    const ov = parentClash_(all, email, slot.date, slot.time, fromMin_(toMin_(slot.end) + (catOf_(t) === 'kelas' && !ppi ? MUN : 0)), code);
+    const ov = parentClash_(all, email, slot.date, slot.time, fromMin_(toMin_(slot.end) + (catOf_(t) === 'kelas' ? MUN : 0)), code);
     if (ov) throw new Error('Jam ini bertabrakan dengan jadwal Anda yang lain: ' + ov.teacherName + ', ' + tgl_(ov.date) + ' pukul ' + ov.time + '–' + ov.end + '. Pilih jam lain.');
   }
   const b = {
@@ -806,9 +806,9 @@ function saveBooking_(p, opt) {
     update_(SH.B, B_COLS, b);
     return b;
   }
-  // Booking baru ke wali kelas (bukan PPI): otomatis ikut jadwal munaqosyah kelas itu, 15 menit tepat setelah sesi homeroom
+  // Booking baru ke wali kelas (termasuk PPI): otomatis ikut jadwal munaqosyah kelas itu, 15 menit tepat setelah sesi homeroom
   let pb = null;
-  if (catOf_(t) === 'kelas' && !ppi) {
+  if (catOf_(t) === 'kelas') {
     const m = allT.find(x => catOf_(x) === 'tasmi' && isOn_(x.active) && clsList_(x).indexOf(studentClass) >= 0);
     if (m) {
       const ms = slot.end, me = fromMin_(toMin_(slot.end) + MUN);
@@ -838,7 +838,7 @@ function findOwn_(code, email) {
   return rows_(SH.B, B_COLS).find(b => b.code === code && b.email.toLowerCase() === email) || null;
 }
 
-const MUN = 15; // menit munaqosyah: tepat setelah sesi homeroom 15 menit (siswa PPI tidak ikut)
+const MUN = 15; // menit munaqosyah: tepat setelah sesi homeroom (15 menit, atau 30 menit untuk PPI); semua siswa ikut
 function catOf_(t) { return CATS.indexOf(t.cat) >= 0 ? t.cat : 'bidang'; }
 function clsList_(t) { return String(t.classes || '').split('|').map(x => x.trim()).filter(Boolean); }
 function teachesC_(t, c) { const l = clsList_(t); return !l.length || l.indexOf(c) >= 0; }
@@ -1320,3 +1320,28 @@ function safe_(v) { v = v == null ? '' : String(v); return /^[=+@]/.test(v) ? "'
 function isOn_(v) { return String(v) !== 'false'; }
 function toMin_(t) { const a = String(t).split(':').map(Number); return a[0] * 60 + (a[1] || 0); }
 function fromMin_(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+
+
+/** Jalankan sekali dari editor: buat baris munaqosyah (15 menit setelah homeroom) untuk semua booking wali kelas yang belum punya. */
+function siapkanMunaqosyah() {
+  withLock_(() => {
+    const T = rows_(SH.T, T_COLS), all = rows_(SH.B, B_COLS), log = [];
+    all.filter(b => b.status === 'Aktif' && !b.pair).forEach(b => {
+      const t = T.find(x => x.id === b.teacherId);
+      if (!t || catOf_(t) !== 'kelas') return;
+      if (all.some(x => x.pair === b.code && x.status === 'Aktif')) return;
+      const m = T.find(x => catOf_(x) === 'tasmi' && isOn_(x.active) && clsList_(x).indexOf(b.studentClass) >= 0);
+      if (!m) { log.push('TIDAK ADA guru munaqosyah: ' + b.studentClass + ' / ' + b.studentName); return; }
+      const ms = b.end, me = fromMin_(toMin_(b.end) + MUN);
+      if (clash_(all, m.id, b.date, ms, me, '')) { log.push('BENTROK: ' + b.studentName + ' ' + b.date + ' ' + ms); return; }
+      const pb = Object.assign({}, b, { code: newCode_(all), teacherId: m.id, teacherName: m.name, room: m.room || '', time: ms, end: me,
+        topic: 'Munaqosyah (bagian dari sesi ' + t.name + ')', pair: b.code, ppi: '', munTime: '', munName: '', reqDate: '', reqTime: '', reqEnd: '', reqNote: '', reqAt: '', attend: '' });
+      b.munTime = ms; b.munName = m.name;
+      update_(SH.B, B_COLS, b);
+      append_(SH.B, B_COLS, pb);
+      all.push(pb);
+      log.push('OK: ' + b.studentName + ' (' + b.studentClass + ') -> ' + m.name + ' ' + ms + '-' + me);
+    });
+    Logger.log(log.length + ' baris\n' + log.join('\n'));
+  });
+}
