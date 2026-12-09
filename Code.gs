@@ -27,7 +27,7 @@ const B_COLS = ['code', 'teacherId', 'teacherName', 'room', 'date', 'time', 'end
 const DEFAULT_SETTINGS = {
   title: 'Pendaftaran PTI',
   subtitle: 'SD Binekas · Semester 1 TA 2026/2027',
-  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers + Munaqosyah 30 menit.\nSubject Teachers 15 menit.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link video call dikirim guru lewat email.',
+  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link video call dikirim guru lewat email.',
   open: 'true',
   publicUrl: '', // alamat halaman (mis. GitHub Pages). Kosong = pakai URL Web App Apps Script
   notifyEmail: 'pti.sdbinekas@gmail.com', // email panitia: semua notifikasi (booking baru, batal, minta pindah) masuk ke sini; juga jadi Reply-To email orang tua
@@ -709,7 +709,7 @@ function saveBooking_(p, opt) {
   const old = code ? all.find(x => x.code === code) : null;
   if (code && !old) throw new Error('Booking tidak ditemukan.');
   const ppi = p.ppi !== undefined ? (p.ppi === 'Ya' || p.ppi === true) : (old ? old.ppi === 'Ya' : false);
-  const dur = old ? toMin_(old.end) - toMin_(old.time) : durFor_(t);
+  const dur = old ? toMin_(old.end) - toMin_(old.time) : durFor_(t, ppi);
   const only = opt.admin ? '' : dayFor_(allT.filter(x => isOn_(x.active)), catOf_(t), studentClass);
   const slot = slotsFor_(forCls_(t, studentClass), dur, only).find(x => x.date === p.date && x.time === p.time);
   if (!slot) throw new Error('Jam tersebut tidak tersedia untuk guru ini.');
@@ -814,7 +814,7 @@ function teacherSchedule(id, key) {
     .map(b => ({ date: b.date, time: b.time, end: b.end, parentName: b.parentName, studentName: b.studentName, studentClass: b.studentClass, mode: b.mode, topic: b.topic, ppi: b.ppi, attend: b.attend, munName: b.munName || '' }));
   return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room }, bookings: list };
 }
-function durFor_(t) { return catOf_(t) === 'kelas' ? 30 : (parseInt(t.duration, 10) || 15); }
+function durFor_(t, ppi) { return catOf_(t) === 'kelas' ? (ppi ? 30 : 15) : (parseInt(t.duration, 10) || 15); } // slot tampil 15 menit; sesi wali kelas bergeser tiap 15 menit
 function slotsFor_(t, dur, only) {
   const out = [], s = toMin_(t.start || '08:00'), e = toMin_(t.end || '12:00');
   const d = parseInt(dur, 10) || parseInt(t.duration, 10) || 15, g = parseInt(t.gap, 10) || 0;
