@@ -27,7 +27,7 @@ const B_COLS = ['code', 'teacherId', 'teacherName', 'room', 'date', 'time', 'end
 const DEFAULT_SETTINGS = {
   title: 'Pendaftaran PTI',
   subtitle: 'SD Binekas · Semester 1 TA 2026/2027',
-  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link video call dikirim guru lewat email.',
+  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, Homeroom dan Subject Teachers akan menghubungi melalui video call WhatsApp.',
   open: 'true',
   publicUrl: '', // alamat halaman (mis. GitHub Pages). Kosong = pakai URL Web App Apps Script
   notifyEmail: 'pti.sdbinekas@gmail.com', // email panitia: semua notifikasi (booking baru, batal, minta pindah) masuk ke sini; juga jadi Reply-To email orang tua
@@ -909,7 +909,7 @@ function mailParent_(b, s, kind, note) {
   if (!b || !b.email) return false;
   const k = MAIL[kind] || MAIL.baru, url = appUrl_();
   const cekUrl = url ? url + '?view=cek&code=' + encodeURIComponent(b.code) : '';
-  const tempat = b.mode === 'Online' ? 'Online (link video call dikirim guru)' : (b.room || 'Di sekolah');
+  const tempat = b.mode === 'Online' ? 'Online (guru menghubungi lewat video call WhatsApp)' : (b.room || 'Di sekolah');
   let inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 18px">Halo <b>' + h_(b.parentName) + '</b>,<br>' + h_(k.lead) + '</p>';
   if (kind !== 'batal') {
     inner += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3fc;border-radius:14px;margin:0 0 18px"><tr><td style="padding:18px 20px">' +
