@@ -323,7 +323,7 @@ function adminData(token) {
   const url = appUrl_();
   return {
     me: me, admins: Object.keys(getAdmins_()).sort(), parentUrl: url, adminUrl: adminLink_(),
-    sheetUrl: (() => { try { const sh = sheet_(SH.B, B_COLS); return sh.getParent().getUrl() + '#gid=' + sh.getSheetId(); } catch (e) { return ''; } })(),
+    sheetUrl: (() => { try { const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(REKAP) || sheet_(SH.B, B_COLS); return ss.getUrl() + '#gid=' + sh.getSheetId(); } catch (e) { return ''; } })(),
     settings: getSettings_(), teachers: rows_(SH.T, T_COLS), bookings: rows_(SH.B, B_COLS), waitlist: rows_(SH.W, W_COLS),
     tkeys: rows_(SH.T, T_COLS).reduce((o, t) => { o[t.id] = tKey_(t.id); return o; }, {})
   };
@@ -424,8 +424,15 @@ function adminGridSave(token, rows, dry) {
   auth_(token);
   rows = Array.isArray(rows) ? rows : [];
   if (rows.length > 300) throw new Error('Terlalu banyak baris sekaligus (maks 300).');
+  const out = withLock_(() => gridApply_(rows, dry));
+  if (!dry && out.saved) { try { rekapRefresh_(true); } catch (e) {} }
+  return out;
+}
+
+/** Inti penyimpanan baris (dipakai tabel di aplikasi dan sheet Rekap). Panggil di dalam withLock_. */
+function gridApply_(rows, dry) {
   const nt = v => { const m = String(v || '').trim().match(/^(\d{1,2})[:.](\d{2})$/); return m ? String(+m[1]).padStart(2, '0') + ':' + m[2] : ''; };
-  return withLock_(() => {
+  {
     const T = rows_(SH.T, T_COLS), all = rows_(SH.B, B_COLS), errs = [];
     let saved = 0, made = 0;
     rows.forEach((r, idx) => {
@@ -493,7 +500,7 @@ function adminGridSave(token, rows, dry) {
       } catch (err) { errs.push({ row: idx, msg: label + ': ' + String(err.message || err) }); }
     });
     return { saved: saved, created: made, errors: errs, dry: !!dry };
-  });
+  }
 }
 
 function adminCancelBooking(token, code, notify) {
@@ -1422,4 +1429,132 @@ function siapkanMunaqosyah() {
     });
     Logger.log(log.length + ' baris\n' + log.join('\n'));
   });
+}
+
+/* ================= Sheet "Rekap": tabel live yang bisa diedit di Google Sheet ================= */
+const REKAP = 'Rekap';
+const REK_COLS = ['Tanggal', 'Jam', 'Selesai', 'Guru', 'Orang tua', 'Anak', 'Kelas', 'Email', 'Mode', 'Topik', 'Kode', 'Status', 'Dibuat', 'PPI'];
+
+/** Isi Rekap = semua booking (termasuk Munaqosyah) urut tanggal, jam, guru. Baris baru yang belum lengkap dipertahankan di bawah. */
+function rekapRefresh_(force) {
+  const ss = SpreadsheetApp.getActive();
+  const B = rows_(SH.B, B_COLS);
+  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(B) + JSON.stringify(rows_(SH.T, T_COLS).map(t => [t.id, t.name]))));
+  const props = PropertiesService.getScriptProperties();
+  let sh = ss.getSheetByName(REKAP);
+  if (!force && sh && props.getProperty('REKAP_SIG') === sig) return false;
+  const first = !sh;
+  if (!sh) sh = ss.insertSheet(REKAP, 0);
+  const n = REK_COLS.length;
+  // baris yang sedang diketik (belum punya kode) dipertahankan
+  let pending = [];
+  if (!first && sh.getLastRow() > 1) {
+    pending = sh.getRange(2, 1, sh.getLastRow() - 1, n).getDisplayValues().filter(r => !r[10] && r.some(v => String(v).trim() !== ''));
+  }
+  const list = B.slice().sort((a, b) => (a.date + a.time + a.teacherName).localeCompare(b.date + b.time + b.teacherName));
+  const data = list.map(b => [b.date, b.time, b.end, b.teacherName, b.parentName, b.studentName, b.studentClass, b.email, b.mode, b.topic, b.code, b.status, b.createdAt, b.ppi === 'Ya' ? 'Ya' : '']).concat(pending);
+  sh.getRange(1, 1, 1, n).setValues([REK_COLS]).setFontWeight('bold').setBackground('#e8e8f5');
+  sh.setFrozenRows(1);
+  const maxRows = Math.max(sh.getMaxRows(), data.length + 200);
+  if (sh.getMaxRows() < maxRows) sh.insertRowsAfter(sh.getMaxRows(), maxRows - sh.getMaxRows());
+  sh.getRange(2, 1, sh.getMaxRows() - 1, n).clearContent().clearNote().setBackground(null).setFontColor(null);
+  sh.getRange(2, 1, sh.getMaxRows() - 1, n).setNumberFormat('@');
+  if (data.length) sh.getRange(2, 1, data.length, n).setValues(data);
+  // Munaqosyah (ikut homeroom) diberi warna abu: jangan diedit langsung
+  const pair = list.map(b => !!b.pair), gray = [];
+  pair.forEach((p, i) => { if (p) sh.getRange(i + 2, 1, 1, n).setFontColor('#888888').setBackground('#f3f3f3'); });
+  list.forEach((b, i) => { if (b.status !== 'Aktif') sh.getRange(i + 2, 1, 1, n).setFontColor('#aa5555'); });
+  sh.getRange(2, 11, sh.getMaxRows() - 1, 1).setFontColor('#777777');
+  // pilihan (dropdown)
+  const T = rows_(SH.T, T_COLS);
+  const rule = (vals) => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
+  const rng = (c) => sh.getRange(2, c, sh.getMaxRows() - 1, 1);
+  rng(4).setDataValidation(rule(T.map(t => t.name)));
+  rng(9).setDataValidation(rule(['Tatap muka', 'Online']));
+  rng(12).setDataValidation(rule(['Aktif', 'Dibatalkan']));
+  rng(14).setDataValidation(rule(['Ya']));
+  [95, 60, 60, 150, 170, 190, 90, 190, 90, 220, 90, 85, 125, 45].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  if (sh.getFilter()) sh.getFilter().remove();
+  sh.getRange(1, 1, Math.max(2, data.length + 1), n).createFilter();
+  sh.getRange('P1').setValue('Cara pakai: ubah sel langsung (otomatis tersimpan ke aplikasi), atau isi baris kosong di bawah untuk booking baru (wajib: Tanggal 2026-12-21, Jam 08:30, Guru, Anak, Kelas). Batalkan lewat Status = Dibatalkan. Baris abu-abu = Munaqosyah, ikut homeroom. Jangan ubah kolom Kode.').setWrap(true).setFontColor('#555555');
+  sh.setColumnWidth(16, 320);
+  rekapTeacherTabs_(ss, T);
+  props.setProperty('REKAP_SIG', sig);
+  return true;
+}
+
+/** Satu tab per guru berisi rumus QUERY dari Rekap, jadi selalu ikut berubah. */
+function rekapTeacherTabs_(ss, T) {
+  const props = PropertiesService.getScriptProperties();
+  const old = JSON.parse(props.getProperty('REKAP_TABS') || '[]');
+  const names = T.map(t => t.name);
+  old.filter(x => names.indexOf(x) < 0).forEach(x => { const s = ss.getSheetByName(x); if (s) ss.deleteSheet(s); });
+  names.forEach(name => {
+    let s = ss.getSheetByName(name);
+    if (!s) s = ss.insertSheet(name);
+    const t = T.find(x => x.name === name);
+    s.getRange('A1').setValue(name).setFontWeight('bold').setFontSize(13);
+    s.getRange('A2').setValue('Otomatis dari tab Rekap (hanya yang berstatus Aktif). Ubah di tab Rekap.').setFontColor('#777777');
+    s.getRange('A4').setFormula('=IFERROR(QUERY(Rekap!$A$2:$N,"select A,B,C,E,F,G,H,I,J,K where D=\'"&$A$1&"\' and L=\'Aktif\' order by A,B label A \'Tanggal\',B \'Jam\',C \'Selesai\',E \'Orang tua\',F \'Anak\',G \'Kelas\',H \'Email\',I \'Mode\',J \'Topik\',K \'Kode\'",0),"Belum ada booking")');
+    s.setFrozenRows(4);
+    s.setTabColor(catOf_(t) === 'kelas' ? '#4a4ac0' : catOf_(t) === 'tasmi' ? '#2e9b5f' : '#e08a00');
+  });
+  props.setProperty('REKAP_TABS', JSON.stringify(names));
+}
+
+/** Dipanggil trigger edit: ubahan di tab Rekap diteruskan ke aplikasi (dengan pemeriksaan). */
+function rekapOnEdit(e) {
+  if (!e || !e.range) return;
+  const sh = e.range.getSheet();
+  if (sh.getName() !== REKAP) return;
+  const r1 = e.range.getRow(), r2 = r1 + e.range.getNumRows() - 1, c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
+  if (r2 < 2 || c1 >= 15) return;
+  const ss = SpreadsheetApp.getActive();
+  try {
+    withLock_(() => {
+      const T = rows_(SH.T, T_COLS), all = rows_(SH.B, B_COLS);
+      const vals = sh.getRange(Math.max(2, r1), 1, r2 - Math.max(2, r1) + 1, REK_COLS.length).getDisplayValues();
+      const send = [], errs = [], touched = [];
+      vals.forEach((v, i) => {
+        const rowNo = Math.max(2, r1) + i, code = String(v[10] || '').trim().toUpperCase();
+        if (v.every(x => String(x).trim() === '')) return;
+        const old = code ? all.find(x => x.code === code) : null;
+        if (code && !old) { errs.push('Baris ' + rowNo + ': kode ' + code + ' tidak dikenal (jangan ubah kolom Kode).'); touched.push(1); return; }
+        if (old && old.pair) { errs.push('Baris ' + rowNo + ': Munaqosyah ikut sesi homeroom, ubah di baris homeroom-nya.'); touched.push(1); return; }
+        if (!old && !(v[0] && v[1] && v[3] && v[5] && v[6])) return; // baris baru belum lengkap: tunggu
+        const tn = String(v[3]).trim(), tm = T.filter(x => x.name === tn);
+        if (tm.length !== 1) { errs.push('Baris ' + rowNo + ': guru "' + tn + '" ' + (tm.length ? 'namanya ganda' : 'tidak ditemukan') + '.'); touched.push(1); return; }
+        const row = { code: code, date: String(v[0]).trim(), time: v[1], end: v[2], teacherId: tm[0].id, parentName: v[4], studentName: v[5], studentClass: v[6], email: v[7], mode: v[8], topic: v[9], status: v[11] || 'Aktif', ppi: String(v[13]).trim() === 'Ya' };
+        const single = e.range.getNumRows() === 1 && e.range.getNumColumns() === 1;
+        if (old && single && c1 === 2) { row.end = fromMin_(toMin_(String(v[1]).replace('.', ':')) + (toMin_(old.end) - toMin_(old.time))); }
+        if (old && single && c1 === 14 && catOf_(tm[0]) === 'kelas') { row.end = fromMin_(toMin_(String(v[1]).replace('.', ':')) + (row.ppi ? 30 : 15)); }
+        if (!old && !row.end) row.end = '';
+        send.push({ row: row, rowNo: rowNo });
+      });
+      let msg = errs.slice();
+      if (send.length) {
+        const res = gridApply_(send.map(x => x.row), false);
+        res.errors.forEach(x => msg.push('Baris ' + send[x.row].rowNo + ': ' + x.msg.replace(/^Baris \d+[^:]*: /, '')));
+        touched.push(res.saved);
+      }
+      if (send.length || touched.length) rekapRefresh_(true);
+      if (msg.length) ss.toast(msg.join('\n').slice(0, 900), 'Tidak tersimpan', 25);
+      else if (send.length) ss.toast('Tersimpan ke aplikasi.', 'Rekap', 3);
+    });
+  } catch (err) { ss.toast(String(err.message || err), 'Gagal menyimpan', 20); }
+}
+
+/** Trigger tiap menit: perubahan dari aplikasi (orang tua daftar, admin ubah) muncul di Rekap. */
+function rekapTick() {
+  try { withLock_(() => rekapRefresh_(false)); } catch (e) {}
+}
+
+/** Jalankan sekali dari editor: membuat tab Rekap + tab per guru dan memasang trigger. */
+function pasangRekap() {
+  const ss = SpreadsheetApp.getActive();
+  ScriptApp.getProjectTriggers().filter(t => ['rekapOnEdit', 'rekapTick'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('rekapOnEdit').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger('rekapTick').timeBased().everyMinutes(1).create();
+  withLock_(() => rekapRefresh_(true));
+  Logger.log('Rekap siap: ' + ss.getSheetByName(REKAP).getLastRow() + ' baris, tab guru ' + JSON.parse(PropertiesService.getScriptProperties().getProperty('REKAP_TABS') || '[]').length);
 }
