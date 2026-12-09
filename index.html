@@ -116,6 +116,15 @@ dl.det dt{color:var(--mute)}dl.det dd{margin:0;font-weight:600}
 .dl a{color:var(--brand2);font-weight:600;margin-right:12px;white-space:nowrap}
 @media(max-width:700px){.xopts{grid-template-columns:minmax(0,1fr)}.xopt{min-height:0}}
 .share code{flex:1;min-width:200px;font-weight:600;color:var(--brand2);overflow-wrap:anywhere}
+.gridw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.gtbl{border-collapse:separate;border-spacing:0;font-size:13px;min-width:1500px;width:max-content}
+.gtbl th{position:sticky;top:0;z-index:2;background:var(--soft);text-align:left;padding:8px 6px;font-size:12px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.gtbl td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--paper)}
+.gtbl input,.gtbl select{border:0;border-radius:0;background:transparent;padding:8px 6px;min-height:36px;font-size:13px;width:100%;box-sizing:border-box}
+.gtbl input:focus,.gtbl select:focus{outline:2px solid var(--brand2);outline-offset:-2px;background:#fff}
+.gtbl tr.dirty td{background:#fff8dc}.gtbl tr.newr td{background:#e9f8ee}.gtbl tr.bad td{background:#fde8e8}.gtbl tr.off td{opacity:.55}
+.gtbl td.cd{padding:8px 8px;color:var(--mute);white-space:nowrap}.gtbl td.cx{text-align:center;width:34px}
+.gtbl input[type=checkbox]{width:18px;height:18px;min-height:0;margin:9px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;font-size:12px;color:var(--mute);font-weight:700;padding:8px;border-bottom:2px solid var(--line)}
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -241,8 +250,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   </div>
   <div id="dash" hidden>
     <div class="share" id="shareBox"></div>
-    <div class="tabs" id="atabs" style="margin-bottom:14px"><button class="chip on" data-a="b">Jadwal &amp; booking</button><button class="chip" data-a="g">Guru</button><button class="chip" data-a="k">Per kelas</button><button class="chip" data-a="l">Link guru</button><button class="chip" data-a="x">Ekspor &amp; arsip</button><button class="chip" data-a="s">Pengaturan</button><button class="chip" data-a="u">Akun admin</button></div>
-    <div id="a-b"></div><div id="a-g" hidden></div><div id="a-k" hidden></div><div id="a-l" hidden></div><div id="a-x" hidden></div><div id="a-s" hidden></div><div id="a-u" hidden></div>
+    <div class="tabs" id="atabs" style="margin-bottom:14px"><button class="chip on" data-a="b">Jadwal &amp; booking</button><button class="chip" data-a="g">Guru</button><button class="chip" data-a="m">Lembar jadwal</button><button class="chip" data-a="k">Per kelas</button><button class="chip" data-a="l">Link guru</button><button class="chip" data-a="x">Ekspor &amp; arsip</button><button class="chip" data-a="s">Pengaturan</button><button class="chip" data-a="u">Akun admin</button></div>
+    <div id="a-b"></div><div id="a-g" hidden></div><div id="a-m" hidden></div><div id="a-k" hidden></div><div id="a-l" hidden></div><div id="a-x" hidden></div><div id="a-s" hidden></div><div id="a-u" hidden></div>
   </div>
 </main>
 </div>
@@ -367,6 +376,11 @@ const Mock=(()=>{
       db.bookings.forEach(b=>{if(b.teacherId===t.id){b.teacherName=t.name;b.room=t.room}});save();return true},
     adminDeleteTeacher(tk,id){auth(tk);if(db.bookings.some(b=>b.teacherId===id&&b.status==='Aktif'))throw new Error('Guru ini masih punya booking aktif. Batalkan atau pindahkan dulu bookingnya, atau sembunyikan gurunya saja.');db.teachers=db.teachers.filter(t=>t.id!==id);save();return true},
     adminSaveBooking(tk,b){auth(tk);return saveB(b,true)},
+    adminGridSave(tk,rows){auth(tk);const errs=[];let saved=0,created=0;rows.forEach((r,i)=>{try{const t=db.teachers.find(x=>x.id===r.teacherId);if(!t)throw new Error('Guru belum dipilih.');if(!r.studentName||!r.studentClass)throw new Error('Nama anak dan kelas wajib.');const dur=r.ppi?30:15;const end=r.end||fromMin(toMin(r.time)+dur);
+      const old=r.code?db.bookings.find(b=>b.code===r.code):null;if(r.code&&!old)throw new Error('Kode tidak ditemukan.');
+      if(r.status==='Aktif'&&db.bookings.some(b=>b.status==='Aktif'&&b.code!==r.code&&b.teacherId===t.id&&b.date===r.date&&toMin(b.time)<toMin(end)&&toMin(b.end)>toMin(r.time)))throw new Error('Jam sudah dipakai booking lain untuk guru ini.');
+      const nb={...(old||{code:'B'+Date.now().toString(36).toUpperCase()+i,createdAt:now(),pair:'',munTime:'',munName:'',attend:'',reqDate:'',reqTime:'',reqEnd:'',reqNote:'',reqAt:''}),teacherId:t.id,teacherName:t.name,room:t.room||'',date:r.date,time:r.time,end:end,parentName:r.parentName||'-',studentName:r.studentName,studentClass:r.studentClass,email:r.email||'',mode:r.mode,topic:r.topic||'',status:r.status,ppi:r.ppi?'Ya':''};
+      if(old){Object.assign(old,nb);syncPair(old)}else{db.bookings.push(nb);created++}saved++}catch(err){errs.push({row:i,msg:'Baris '+(i+1)+': '+err.message})}});save();return{saved,created,errors:errs}},
     adminCancelBooking(tk,c){auth(tk);const b=db.bookings.find(x=>x.code===c);if(!b)throw new Error('Booking tidak ditemukan.');b.status='Dibatalkan';b.updatedAt=now();syncPair(b);save();return true},
     adminSendReminder(tk,codes){auth(tk);return db.bookings.filter(b=>codes.includes(b.code)&&b.status==='Aktif').length},
     joinWaitlist(p){db.waitlist=db.waitlist||[];if(!okEmail(p.email)||!p.parentName||!p.studentName)throw new Error('Lengkapi data.');if(db.waitlist.some(w=>w.status==='Menunggu'&&w.teacherId===p.teacherId&&w.email===p.email&&w.studentName===p.studentName))return{ok:true,already:true};db.waitlist.push({id:'W'+Date.now(),teacherId:p.teacherId,studentClass:p.studentClass,parentName:p.parentName,studentName:p.studentName,email:p.email,createdAt:now(),status:'Menunggu'});save();return{ok:true}},
@@ -581,10 +595,10 @@ $('#logout').onclick=()=>logout(false);
   }catch(err){toast(err.message,1)}finally{if(!btn.disabled||true)busy(btn,0)}}}
 async function reload(){await loadAdmin()}
 
-function renderAdmin(){$$('#atabs [data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===A.tab));['b','g','k','l','x','s','u'].forEach(k=>$('#a-'+k).hidden=k!==A.tab);
+function renderAdmin(){$$('#atabs [data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===A.tab));['b','g','m','k','l','x','s','u'].forEach(k=>$('#a-'+k).hidden=k!==A.tab);
   const D=A.D;$('#shareBox').innerHTML=D.parentUrl?`<b>Link untuk orang tua</b><code>${esc(D.parentUrl)}</code><button class="btn sm" data-cp="${esc(D.parentUrl)}">Salin link</button>`
     :`<b>Link untuk orang tua</b><span class="muted" style="flex:1">Muncul di sini setelah aplikasi dipasang sebagai Web App. Di demo, buka "Halaman orang tua" di bar kuning.</span>`;
-  ({b:renderAB,g:renderAG,k:renderAK,l:renderAL,x:renderAX,s:renderAS,u:renderAU})[A.tab]()}
+  ({b:renderAB,g:renderAG,m:renderAM,k:renderAK,l:renderAL,x:renderAX,s:renderAS,u:renderAU})[A.tab]()}
 $('#shareBox').onclick=e=>{const b=e.target.closest('[data-cp]');if(b)copy(b.dataset.cp,'Link disalin — tinggal kirim ke orang tua')};
 $('#atabs').onclick=e=>{const b=e.target.closest('[data-a]');if(b){A.tab=b.dataset.a;A.tedit=null;A.bedit=null;renderAdmin()}};
 
@@ -917,6 +931,69 @@ async function exportAs(kind){const D=A.D,gr=pdfGroups(D,X),sfx=(X.d?' - '+X.d:'
   if(!files.length)throw new Error('Tidak ada jadwal terisi yang cocok dengan filter ini.');
   if(files.length===1){dlBlob(new Blob([files[0].blob],{type:XMIME[ext]}),files[0].name);return 1}
   dlBlob(PDFX.zip(files),(kind==='doc'?'Dokumen Word per guru':'PowerPoint per guru')+sfx+'.zip');return files.length}
+
+/* ---- Tab: lembar jadwal (tabel seperti spreadsheet, bisa diedit & tambah baris) ---- */
+const AM={rows:[],f:{d:'',t:'',k:'',q:'',x:0},dirty:0};
+function amBuild(){AM.rows=A.D.bookings.filter(b=>!b.pair).map(b=>({k:b.code,o:{code:b.code,date:b.date,time:b.time,end:b.end,teacherId:b.teacherId,studentName:b.studentName,studentClass:b.studentClass,parentName:b.parentName,email:b.email,mode:b.mode,ppi:b.ppi==='Ya',status:b.status,topic:b.topic||''},v:null,err:''}));AM.rows.forEach(r=>r.v={...r.o});AM.n=0}
+const amChanged=r=>!r.k||JSON.stringify(r.v)!==JSON.stringify(r.o);
+function amVisible(){const f=AM.f,q=f.q.trim().toLowerCase();return AM.rows.map((r,i)=>({r,i})).filter(({r})=>{const v=r.v;if(!r.k||amChanged(r))return true;if(!f.x&&v.status!=='Aktif')return false;if(f.d&&v.date!==f.d)return false;if(f.t&&v.teacherId!==f.t)return false;if(f.k&&v.studentClass!==f.k)return false;if(q&&!(v.studentName+' '+v.parentName+' '+v.email+' '+v.code).toLowerCase().includes(q))return false;return true}).sort((a,b)=>(!b.r.k)-(!a.r.k)||(a.r.v.date+a.r.v.time+a.r.v.teacherId).localeCompare(b.r.v.date+b.r.v.time+b.r.v.teacherId))}
+function amCount(){const n=AM.rows.filter(amChanged).length;const b=$('#amSave');if(b){b.textContent=n?`Simpan ${n} perubahan`:'Simpan perubahan';b.disabled=!n}const u=$('#amUndo');if(u)u.disabled=!n}
+function renderAM(){const box=$('#a-m');if(!AM.rows.length&&!AM.n&&!A.amInit){amBuild();A.amInit=1}
+  const D=A.D,dates=[...new Set(D.bookings.map(b=>b.date))].sort(),cls=[...new Set([...D.bookings.map(b=>b.studentClass),...D.teachers.flatMap(clsOf)])].filter(Boolean).sort();
+  const f=AM.f;
+  const su=D.sheetUrl||'';
+  const head=`<div class="card"><div class="tabs" style="margin-bottom:10px"><button class="chip ${A.amView==='sheet'?'':'on'}" id="amV1">Tabel di sini</button><button class="chip ${A.amView==='sheet'?'on':''}" id="amV2">Google Sheet asli</button></div>${A.amView==='sheet'?(su?`<p class="hint">Ini Google Sheet yang sama dengan data aplikasi (tab <b>Booking</b>). Yang diubah di sini langsung terbaca halaman orang tua dan guru. Supaya bapak/ibu guru bisa ikut mengedit, bagikan Sheet ini lewat tombol <b>Bagikan</b> di Google Sheet (beri akses <b>Editor</b>). Hati-hati: jangan mengubah kolom kode dan baris Munaqosyah (yang ada kolom <i>pair</i>-nya), dan isi tanggal seperti 2026-12-21 serta jam seperti 08:30. Kalau ragu, pakai tabel di sini karena ada pemeriksaan otomatis.</p><div class="actions" style="margin-bottom:10px"><a class="btn sm" href="${esc(su)}" target="_blank" rel="noopener">Buka di tab baru</a></div><iframe src="${esc(su)}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#fff" title="Google Sheet Booking"></iframe>`:'<p class="empty">Link Google Sheet belum tersedia (aplikasi belum dipasang pada Sheet).</p>'):'<span></span>'}</div>`;
+  const tbl=`<div class="card" style="margin-top:12px"><h2 style="margin-top:0">Lembar jadwal</h2><p class="hint">Ubah sel langsung seperti di Excel, atau tambah baris di bawah. Baris yang diubah berwarna kuning, baris baru hijau. Tekan <b>Simpan</b> sekali di akhir; halaman orang tua dan guru otomatis mengikuti. Munaqosyah (15 menit tepat setelah homeroom) dibuat dan digeser otomatis. Jam mulai dan selesai bebas, tidak harus kelipatan 15 menit.</p>
+  <div class="actions" style="flex-wrap:wrap;gap:8px;margin:10px 0"><select id="amd" style="width:auto"><option value="">Semua tanggal</option>${dates.map(d=>`<option value="${esc(d)}" ${d===f.d?'selected':''}>${esc(fmtShort(d))}</option>`).join('')}</select>
+  <select id="amt" style="width:auto"><option value="">Semua guru</option>${tOpts(f.t)}</select>
+  <select id="amk" style="width:auto"><option value="">Semua kelas</option>${cls.map(c=>`<option ${c===f.k?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <input type="text" id="amq" placeholder="Cari anak / orang tua / email / kode" value="${esc(f.q)}" style="width:240px"><label class="check"><input type="checkbox" id="amx" ${f.x?'checked':''}> <span>Tampilkan yang dibatalkan</span></label></div>
+  <div class="actions" style="gap:8px;margin-bottom:10px"><button class="btn ghost sm" id="amAdd">+ Tambah baris</button><button class="btn sm" id="amSave" disabled>Simpan perubahan</button><button class="btn ghost sm" id="amUndo" disabled>Batalkan semua perubahan</button></div>
+  <div id="amErr"></div><div class="gridw"><table class="gtbl"><thead><tr><th>Kode</th><th>Tanggal</th><th>Mulai</th><th>Selesai</th><th>Guru</th><th>Anak</th><th>Kelas</th><th>Orang tua</th><th>Email</th><th>Mode</th><th>PPI</th><th>Status</th><th>Topik</th><th></th></tr></thead><tbody id="amb"></tbody></table></div></div><datalist id="amCls">${cls.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
+  box.innerHTML=head+(A.amView==='sheet'?'':tbl);
+  $('#amV1').onclick=()=>{A.amView='';renderAM()};$('#amV2').onclick=()=>{A.amView='sheet';renderAM()};
+  if(A.amView==='sheet'){return}
+  amBody();
+  $('#amd').onchange=e=>{AM.f.d=e.target.value;amBody()};$('#amt').onchange=e=>{AM.f.t=e.target.value;amBody()};$('#amk').onchange=e=>{AM.f.k=e.target.value;amBody()};
+  $('#amq').oninput=e=>{AM.f.q=e.target.value;amBody()};$('#amx').onchange=e=>{AM.f.x=e.target.checked?1:0;amBody()};
+  $('#amAdd').onclick=()=>{const v={code:'',date:AM.f.d||(dates[0]||''),time:'',end:'',teacherId:AM.f.t||'',studentName:'',studentClass:AM.f.k||'',parentName:'',email:'',mode:'Tatap muka',ppi:false,status:'Aktif',topic:''};AM.rows.unshift({k:'',o:null,v,err:''});amBody();const i=$('#amb input[type=time]');if(i)i.focus()};
+  $('#amUndo').onclick=()=>{if(!confirm('Batalkan semua perubahan yang belum disimpan?'))return;amBuild();renderAM()};
+  $('#amSave').onclick=amSave}
+function amRow(r,i){const v=r.v,ch=r.k&&amChanged(r);const dis=catOf(A.D.teachers.find(t=>t.id===v.teacherId)||{})==='kelas';
+  return `<tr data-i="${i}" class="${!r.k?'newr':ch?'dirty':''} ${r.err?'bad':''} ${v.status!=='Aktif'?'off':''}" ${r.err?`title="${esc(r.err)}"`:''}><td class="cd">${esc(r.k||'baru')}</td>
+  <td><input type="date" data-f="date" value="${esc(v.date)}"></td><td><input type="time" data-f="time" value="${esc(v.time)}"></td><td><input type="time" data-f="end" value="${esc(v.end)}"></td>
+  <td><select data-f="teacherId"><option value="">— pilih —</option>${tOpts(v.teacherId)}</select></td>
+  <td><input type="text" data-f="studentName" value="${esc(v.studentName)}"></td><td><input type="text" data-f="studentClass" list="amCls" value="${esc(v.studentClass)}"></td>
+  <td><input type="text" data-f="parentName" value="${esc(v.parentName)}"></td><td><input type="email" data-f="email" value="${esc(v.email)}"></td>
+  <td><select data-f="mode"><option ${v.mode==='Tatap muka'?'selected':''}>Tatap muka</option><option ${v.mode==='Online'?'selected':''}>Online</option></select></td>
+  <td class="cx"><input type="checkbox" data-f="ppi" ${v.ppi?'checked':''} ${dis?'':'disabled title="PPI hanya untuk wali kelas"'}></td>
+  <td><select data-f="status"><option ${v.status==='Aktif'?'selected':''}>Aktif</option><option ${v.status==='Dibatalkan'?'selected':''}>Dibatalkan</option></select></td>
+  <td><input type="text" data-f="topic" value="${esc(v.topic)}"></td><td class="cx">${r.k?'':'<button class="link red" data-del title="Hapus baris baru">✕</button>'}</td></tr>`}
+function amBody(){const vis=amVisible();$('#amb').innerHTML=vis.length?vis.map(({r,i})=>amRow(r,i)).join(''):'<tr><td colspan="14" class="cd">Tidak ada baris yang cocok.</td></tr>';amCount()}
+{const host=document;host.addEventListener('input',e=>amEdit(e));host.addEventListener('change',e=>amEdit(e,1));host.addEventListener('click',e=>{const d=e.target.closest('#amb [data-del]');if(d){const tr=d.closest('tr');AM.rows.splice(+tr.dataset.i,1);amBody()}})}
+function amEdit(e,isChange){const el=e.target.closest&&e.target.closest('#amb [data-f]');if(!el)return;const tr=el.closest('tr'),r=AM.rows[+tr.dataset.i],f=el.dataset.f,v=r.v;
+  if(el.type==='checkbox'){if(!isChange)return;v.ppi=el.checked}else{if(isChange&&!['teacherId','mode','status','date','time','end','studentClass'].includes(f)&&el.tagName!=='SELECT')return;v[f]=el.value}
+  const tch=A.D.teachers.find(t=>t.id===v.teacherId);
+  if(isChange&&f==='time'&&v.time){const old=r.o&&r.o.time&&r.o.end?toMin(r.o.end)-toMin(r.o.time):(v.ppi?30:15);const prev=r._lt||(r.o&&r.o.time)||'';const dur=v.end&&prev?toMin(v.end)-toMin(prev):old;v.end=fromMin(toMin(v.time)+(dur>0?dur:old));tr.querySelector('[data-f=end]').value=v.end}
+  if(f==='time')r._lt=v.time;
+  if(isChange&&f==='ppi'&&v.time&&catOf(tch||{})==='kelas'){v.end=fromMin(toMin(v.time)+(v.ppi?30:15));tr.querySelector('[data-f=end]').value=v.end}
+  if(isChange&&f==='teacherId'){tr.querySelector('[data-f=ppi]').disabled=catOf(tch||{})!=='kelas';if(catOf(tch||{})!=='kelas'){v.ppi=false;tr.querySelector('[data-f=ppi]').checked=false}}
+  if(isChange&&f==='status')tr.classList.toggle('off',v.status!=='Aktif');
+  r.err='';tr.classList.remove('bad');tr.removeAttribute('title');tr.classList.toggle('dirty',!!r.k&&amChanged(r));amCount()}
+async function amSave(){const btn=$('#amSave'),ch=AM.rows.map((r,i)=>({r,i})).filter(({r})=>amChanged(r));if(!ch.length)return;
+  const bad=ch.find(({r})=>!r.v.teacherId||!r.v.date||!r.v.time||!r.v.studentName.trim()||!r.v.studentClass.trim());
+  if(bad){bad.r.err='Lengkapi guru, tanggal, jam mulai, nama anak, dan kelas.';amBody();toast(bad.r.err,1);return}
+  busy(btn,1,'Menyimpan…');
+  try{const res=await call('adminGridSave',ch.map(({r})=>({...r.v,code:r.k})));
+    const errAt=new Set((res.errors||[]).map(x=>x.row));
+    await reload();
+    // baris yang gagal dipertahankan agar bisa diperbaiki
+    const keep=ch.filter((_,j)=>errAt.has(j));amBuild();
+    (res.errors||[]).forEach(x=>{const {r}=ch[x.row];if(r.k){const n=AM.rows.find(z=>z.k===r.k);if(n){n.v={...r.v};n.err=x.msg}}else{AM.rows.unshift({k:'',o:null,v:r.v,err:x.msg})}});
+    renderAM();
+    if((res.errors||[]).length){$('#amErr').innerHTML=`<div class="empty" style="text-align:left;border:1px solid #f2b8b8;background:#fff3f3;border-radius:10px;padding:10px 14px;margin-bottom:10px"><b>${res.errors.length} baris belum tersimpan</b> (ditandai merah):<br>${res.errors.map(x=>esc(x.msg)).join('<br>')}</div>`;toast(`${res.saved} tersimpan, ${res.errors.length} gagal`,1)}
+    else toast(`${res.saved} baris tersimpan`+(res.created?` (${res.created} baru)`:''))
+  }catch(err){toast(err.message,1);busy(btn,0)}}
 
 /* ---- Tab: pengaturan ---- */
 function renderAS(){const s=A.D.settings;$('#a-s').innerHTML=`<div class="card" style="max-width:820px"><h2>Pengaturan</h2><p class="sub">Teks yang tampil untuk orang tua, dan buka/tutup pendaftaran.</p>

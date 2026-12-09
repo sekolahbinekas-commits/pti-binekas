@@ -57,7 +57,7 @@ function doGet(e) {
 const API_FNS = ['getPublicData', 'createBooking', 'findBooking', 'findBookings', 'cancelBooking', 'requestReschedule', 'cancelRequest',
   'adminLogin', 'adminForgotPassword', 'adminResetPassword', 'adminLogout', 'adminData', 'adminSaveTeacher', 'adminDeleteTeacher', 'adminBulk', 'adminSaveBooking',
   'adminCancelBooking', 'adminResolveRequest', 'adminSendReminder', 'adminSaveSettings', 'adminSaveAdmin', 'adminDeleteAdmin',
-  'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary', 'teacherSchedule'];
+  'adminExport', 'adminListExports', 'adminNewProject', 'joinWaitlist', 'adminSetAttend', 'adminSendTeacherSummary', 'teacherSchedule', 'adminGridSave'];
 
 function doPost(e) {
   let out;
@@ -323,6 +323,7 @@ function adminData(token) {
   const url = appUrl_();
   return {
     me: me, admins: Object.keys(getAdmins_()).sort(), parentUrl: url, adminUrl: adminLink_(),
+    sheetUrl: (() => { try { const sh = sheet_(SH.B, B_COLS); return sh.getParent().getUrl() + '#gid=' + sh.getSheetId(); } catch (e) { return ''; } })(),
     settings: getSettings_(), teachers: rows_(SH.T, T_COLS), bookings: rows_(SH.B, B_COLS), waitlist: rows_(SH.W, W_COLS),
     tkeys: rows_(SH.T, T_COLS).reduce((o, t) => { o[t.id] = tKey_(t.id); return o; }, {})
   };
@@ -416,6 +417,83 @@ function adminSaveBooking(token, b, notify) {
   const res = withLock_(() => saveBooking_(b || {}, { admin: true }));
   if (notify) mailParent_(res, getSettings_(), b && b.code ? 'ubah' : 'baru');
   return res;
+}
+
+/** Lembar jadwal (tabel seperti spreadsheet): simpan banyak baris sekaligus. Baris tanpa kode = booking baru; dry=true hanya memeriksa. */
+function adminGridSave(token, rows, dry) {
+  auth_(token);
+  rows = Array.isArray(rows) ? rows : [];
+  if (rows.length > 300) throw new Error('Terlalu banyak baris sekaligus (maks 300).');
+  const nt = v => { const m = String(v || '').trim().match(/^(\d{1,2})[:.](\d{2})$/); return m ? String(+m[1]).padStart(2, '0') + ':' + m[2] : ''; };
+  return withLock_(() => {
+    const T = rows_(SH.T, T_COLS), all = rows_(SH.B, B_COLS), errs = [];
+    let saved = 0, made = 0;
+    rows.forEach((r, idx) => {
+      const label = 'Baris ' + (idx + 1) + (r.studentName ? ' (' + r.studentName + ')' : '');
+      try {
+        const code = String(r.code || '').trim().toUpperCase();
+        const old = code ? all.find(x => x.code === code) : null;
+        if (code && !old) throw new Error('Kode ' + code + ' tidak ditemukan.');
+        if (old && old.pair) throw new Error('Baris Munaqosyah mengikuti sesi homeroom dan tidak diedit langsung.');
+        const t = T.find(x => x.id === r.teacherId);
+        if (!t) throw new Error('Guru belum dipilih.');
+        const date = String(r.date || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Tanggal belum benar.');
+        const time = nt(r.time);
+        if (!time) throw new Error('Jam mulai belum benar.');
+        const ppi = r.ppi === true || r.ppi === 'Ya';
+        let end = nt(r.end);
+        if (!end) end = fromMin_(toMin_(time) + durFor_(t, ppi));
+        if (toMin_(end) <= toMin_(time)) throw new Error('Jam selesai harus setelah jam mulai.');
+        const studentName = clean_(r.studentName, 80), studentClass = clean_(r.studentClass, 60);
+        if (!studentName) throw new Error('Nama anak wajib diisi.');
+        if (!studentClass) throw new Error('Kelas wajib diisi.');
+        const email = clean_(r.email, 120).toLowerCase();
+        if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new Error('Email belum benar.');
+        const status = r.status === 'Dibatalkan' ? 'Dibatalkan' : 'Aktif';
+        const b = Object.assign({}, old || { code: '', createdAt: now_(), updatedAt: '', reqDate: '', reqTime: '', reqEnd: '', reqNote: '', reqAt: '', pair: '', munTime: '', munName: '', attend: '' }, {
+          teacherId: t.id, teacherName: t.name, room: t.room || '', date: date, time: time, end: end,
+          parentName: clean_(r.parentName, 80) || (old ? old.parentName : '') || '-', studentName: studentName, studentClass: studentClass,
+          email: email, mode: modeFor_(t, r.mode === 'Online' ? 'online' : 'offline'), topic: clean_(r.topic, 500), status: status, ppi: ppi ? 'Ya' : ''
+        });
+        if (old) b.updatedAt = now_();
+        const pairs = old ? all.filter(x => x.pair === old.code) : [];
+        const mt = catOf_(t) === 'kelas' ? T.find(x => catOf_(x) === 'tasmi' && isOn_(x.active) && clsList_(x).indexOf(studentClass) >= 0) : null;
+        if (status === 'Aktif') {
+          if (clash_(all, t.id, date, time, end, old ? old.code : '')) throw new Error('Jam ' + time + '–' + end + ' sudah dipakai booking lain untuk guru ini.');
+          const ms = end, me = fromMin_(toMin_(end) + MUN);
+          if (mt && !pairs.length && clash_(all, mt.id, date, ms, me, '')) throw new Error('Jam Munaqosyah ' + ms + '–' + me + ' bentrok.');
+          pairs.forEach(x => { if (clash_(all, x.teacherId, date, ms, me, x.code)) throw new Error('Jam Munaqosyah ' + ms + '–' + me + ' bentrok.'); });
+        }
+        if (dry) { saved++; return; }
+        if (old) {
+          if (pairs.length) { syncPair_(b, all); Object.assign(old, b); }
+          else Object.assign(old, b);
+          update_(SH.B, B_COLS, old);
+          if (status === 'Aktif' && mt && !pairs.length && catOf_(t) === 'kelas') {
+            const pb = Object.assign({}, b, { code: newCode_(all), teacherId: mt.id, teacherName: mt.name, room: mt.room || '', time: end, end: fromMin_(toMin_(end) + MUN),
+              topic: 'Munaqosyah (bagian dari sesi ' + t.name + ')', pair: old.code, ppi: '', munTime: '', munName: '' });
+            old.munTime = pb.time; old.munName = mt.name; update_(SH.B, B_COLS, old);
+            append_(SH.B, B_COLS, pb); all.push(pb); made++;
+          }
+        } else {
+          b.code = newCode_(all);
+          all.push(b);
+          let pb = null;
+          if (status === 'Aktif' && mt) {
+            pb = Object.assign({}, b, { code: newCode_(all), teacherId: mt.id, teacherName: mt.name, room: mt.room || '', time: end, end: fromMin_(toMin_(end) + MUN),
+              topic: 'Munaqosyah (bagian dari sesi ' + t.name + ')', pair: b.code, ppi: '', munTime: '', munName: '' });
+            b.munTime = pb.time; b.munName = mt.name;
+          }
+          append_(SH.B, B_COLS, b);
+          if (pb) { append_(SH.B, B_COLS, pb); all.push(pb); }
+          made++;
+        }
+        saved++;
+      } catch (err) { errs.push({ row: idx, msg: label + ': ' + String(err.message || err) }); }
+    });
+    return { saved: saved, created: made, errors: errs, dry: !!dry };
+  });
 }
 
 function adminCancelBooking(token, code, notify) {
