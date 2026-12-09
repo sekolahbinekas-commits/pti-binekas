@@ -561,7 +561,7 @@ $$('#P nav a').forEach(a=>a.onclick=e=>{e.preventDefault();location.hash=a.datas
 /* =================================================================
    HALAMAN ADMIN
    ================================================================= */
-const A={tok:'',D:null,tab:'b',tedit:null,bedit:null,F:{t:'',d:'',st:'Aktif',q:''},list:[]};
+const A={tok:'',D:null,tab:'b',tedit:null,bedit:null,F:{t:'',d:'',st:'Aktif',q:'',m:'',k:'',c:'',s:'time',r:1},list:[]};
 async function call(fn,...a){try{return await api(fn,A.tok,...a)}catch(err){if(/SESI_HABIS/.test(err.message))logout(true);throw err}}
 async function loadAdmin(){A.D=await call('adminData');$('#login').hidden=true;$('#dash').hidden=false;$('#aMe').hidden=false;$('#aMeEmail').textContent=A.D.me;
   $('#aTitle').textContent='Admin · '+(A.D.settings.title||'PTI');$('#aSub').textContent=A.D.settings.subtitle||'';renderAdmin()}
@@ -602,14 +602,26 @@ function renderAB(){const box=$('#a-b'),D=A.D,F=A.F;if(A.bedit)return renderBEdi
   <div class="card"><div class="filters"><select id="ft" aria-label="Guru"><option value="">Semua guru</option>${tOpts(F.t)}</select>
   <select id="fd" aria-label="Tanggal"><option value="">Semua tanggal</option>${dates.map(d=>`<option value="${esc(d)}" ${F.d===d?'selected':''}>${esc(fmtShort(d))}</option>`).join('')}</select>
   <select id="fs" aria-label="Status"><option value="Aktif">Aktif</option><option value="Dibatalkan">Dibatalkan</option><option value="">Semua status</option></select>
-  <input type="text" id="fq" placeholder="Cari nama, email, kode…" aria-label="Cari" value="${esc(F.q)}"></div>
+  <input type="text" id="fq" placeholder="Cari nama, email, kode…" aria-label="Cari" value="${esc(F.q)}">
+  <select id="fm" aria-label="Mode"><option value="">Semua mode</option><option value="Tatap muka" ${F.m==='Tatap muka'?'selected':''}>Tatap muka</option><option value="Online" ${F.m==='Online'?'selected':''}>Online</option></select>
+  <select id="fk" aria-label="Kelas"><option value="">Semua kelas</option>${[...new Set(D.bookings.map(b=>b.studentClass).filter(Boolean))].sort().map(k=>`<option value="${esc(k)}" ${F.k===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
+  <label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px">Tgl daftar <input type="date" id="fc" value="${esc(F.c)}" aria-label="Tanggal daftar"></label>
+  <select id="fo" aria-label="Urutkan">${[['time','Urut: tanggal PTI & jam'],['created','Urut: waktu daftar'],['teacher','Urut: guru'],['parent','Urut: nama orang tua'],['student','Urut: nama anak'],['cls','Urut: kelas'],['mode','Urut: mode'],['code','Urut: kode'],['status','Urut: status']].map(([v,l])=>`<option value="${v}" ${F.s===v?'selected':''}>${l}</option>`).join('')}</select>
+  <button class="btn ghost sm" id="fr" title="Balik urutan">${F.r>0?'↑ Naik':'↓ Turun'}</button>
+  <button class="btn ghost sm" id="freset">Reset filter</button></div>
   <div class="row between" style="margin-bottom:8px"><p class="hint" id="fh" style="margin:0"></p><div class="row"><button class="btn sm" id="badd">Tambah booking</button><button class="btn ghost sm" id="remind">Kirim pengingat</button><button class="btn ghost sm" id="tsum">Ringkasan ke guru</button><button class="btn ghost sm" id="csv">Salin CSV</button><button class="btn ghost sm" id="refresh">Muat ulang</button></div></div>
   <div id="atbl"></div></div>`;
   $('#fs').value=F.st;
   ['ft','fd','fs'].forEach(i=>$('#'+i).onchange=()=>{F[{ft:'t',fd:'d',fs:'st'}[i]]=$('#'+i).value;renderAB()});
-  $('#fq').oninput=()=>{F.q=$('#fq').value;drawTable()};drawTable();
+  $('#fq').oninput=()=>{F.q=$('#fq').value;drawTable()};
+  ['fm','fk','fc','fo'].forEach(i=>$('#'+i).onchange=()=>{F[{fm:'m',fk:'k',fc:'c',fo:'s'}[i]]=$('#'+i).value;renderAB()});
+  $('#fr').onclick=()=>{F.r=-F.r;renderAB()};
+  $('#freset').onclick=()=>{Object.assign(F,{t:'',d:'',st:'Aktif',q:'',m:'',k:'',c:'',s:'time',r:1});renderAB()};
+  drawTable();
   function drawTable(){const q=F.q.trim().toLowerCase();
-    const list=D.bookings.filter(b=>(!F.t||b.teacherId===F.t)&&(!F.d||b.date===F.d)&&(!F.st||b.status===F.st)&&(!q||[b.code,b.parentName,b.studentName,b.studentClass,b.email].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)||a.teacherName.localeCompare(b.teacherName));
+    const list=D.bookings.filter(b=>(!F.t||b.teacherId===F.t)&&(!F.d||b.date===F.d)&&(!F.st||b.status===F.st)&&(!F.m||b.mode===F.m)&&(!F.k||b.studentClass===F.k)&&(!F.c||String(b.createdAt||'').slice(0,10)===F.c)&&(!q||[b.code,b.parentName,b.studentName,b.studentClass,b.email].join(' ').toLowerCase().includes(q)));
+    const SK={time:b=>b.date+b.time,created:b=>String(b.createdAt||''),teacher:b=>b.teacherName,parent:b=>b.parentName,student:b=>b.studentName,cls:b=>b.studentClass,mode:b=>b.mode,code:b=>b.code,status:b=>b.status}[F.s]||(b=>b.date+b.time);
+    list.sort((a,b)=>F.r*String(SK(a)).localeCompare(String(SK(b)),'id',{numeric:true})||(a.date+a.time).localeCompare(b.date+b.time)||a.teacherName.localeCompare(b.teacherName));
     A.list=list;
     const who=b=>`${b.reqDate&&b.status==='Aktif'?`<span class="badge" style="background:var(--acc);color:var(--accInk)">Minta pindah → ${esc(fmtShort(b.reqDate))} ${esc(b.reqTime)}</span><br>`:''}${b.ppi==='Ya'?'<span class="badge">PPI</span> ':''}<b>${esc(b.parentName)}</b><br><span class="muted">${esc(b.studentName)} · ${esc(b.studentClass)}</span>${b.topic?`<br><small class="muted">${esc(b.topic)}</small>`:''}`;
     const acts=b=>b.status==='Aktif'?`<button class="link" data-be="${esc(b.code)}">Ubah</button><button class="link red" data-cx="${esc(b.code)}">Batalkan</button>`:'';
@@ -617,7 +629,7 @@ function renderAB(){const box=$('#a-b'),D=A.D,F=A.F;if(A.bedit)return renderBEdi
       $('#fh').textContent='Lembar jadwal '+(t?t.name:'')+' · '+fmtDate(F.d)+', termasuk jam kosong.';
       $('#atbl').innerHTML=sl.length?`<table class="stack"><thead><tr><th>Jam</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th></th></tr></thead><tbody>${sl.map(s=>{const b=bm[s.time];return b?`<tr><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td class="acts">${acts(b)}</td></tr>`:(hold[s.time]?`<tr class="emp"><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>Ditahan untuk permintaan pindah ${esc(hold[s.time].parentName)} (${esc(hold[s.time].code)})</td><td></td><td></td><td></td><td></td></tr>`:`<tr class="emp"><td class="t">${esc(s.time)}–${esc(s.end)}</td><td>Kosong</td><td></td><td></td><td></td><td class="acts"><button class="link" data-fill="${esc(s.time)}">Isi jam ini</button></td></tr>`)}).join('')}</tbody></table>`:'<p class="empty">Guru ini tidak punya jam pada tanggal tersebut.</p>';return}
     $('#fh').textContent=list.length+' booking'+(F.t&&F.d?'':'. Pilih satu guru dan satu tanggal untuk melihat lembar jadwal lengkap dengan jam kosong.');
-    $('#atbl').innerHTML=list.length?`<table class="stack"><thead><tr><th>Waktu</th><th>Guru</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Kode</th><th>Status</th><th></th></tr></thead><tbody>${list.map(b=>`<tr><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}–${esc(b.end)}</td><td>${esc(b.teacherName)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${esc(b.code)}</td><td><span class="badge ${b.status==='Aktif'?'':'x'}">${esc(b.status)}</span>${b.status==='Aktif'&&!b.pair?`<br>${atSel(b)}`:''}</td><td class="acts">${acts(b)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada booking yang cocok.</p>'}}
+    $('#atbl').innerHTML=list.length?`<table class="stack"><thead><tr><th>Waktu PTI</th><th>Guru</th><th>Orang tua / anak</th><th>Email</th><th>Mode</th><th>Didaftarkan</th><th>Kode</th><th>Status</th><th></th></tr></thead><tbody>${list.map(b=>`<tr><td class="t">${esc(fmtShort(b.date))}<br>${esc(b.time)}–${esc(b.end)}</td><td>${esc(b.teacherName)}</td><td>${who(b)}</td><td>${esc(b.email)}</td><td>${esc(b.mode)}</td><td class="t">${b.createdAt?esc(fmtShort(String(b.createdAt).slice(0,10)))+'<br>'+esc(String(b.createdAt).slice(11,16)):''}</td><td class="t">${esc(b.code)}</td><td><span class="badge ${b.status==='Aktif'?'':'x'}">${esc(b.status)}</span>${b.status==='Aktif'&&!b.pair?`<br>${atSel(b)}`:''}</td><td class="acts">${acts(b)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Belum ada booking yang cocok.</p>'}}
 $('#a-b').addEventListener('change',async e=>{const sel=e.target.closest('[data-at]');if(!sel)return;const b=A.D.bookings.find(x=>x.code===sel.dataset.at);if(!b)return;const v=sel.value==='Belum'?'':sel.value;
   try{await call('adminSetAttend',b.code,v);b.attend=v;toast('Kehadiran disimpan');renderAB()}catch(err){toast(err.message,1);sel.value=b.attend||''}});
 $('#a-b').addEventListener('click',async e=>{const id=e.target.id,D=A.D;
