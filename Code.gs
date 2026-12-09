@@ -788,8 +788,11 @@ function forCls_(t, cls) {
   if (/^\d{2}:\d{2}$/.test(c.start || '')) r.start = c.start;
   if (/^\d{2}:\d{2}$/.test(c.end || '')) r.end = c.end;
   if (c.gap !== undefined && c.gap !== '') r.gap = String(parseInt(c.gap, 10) || 0);
-  if (c.nb) { r.breakStart = ''; r.breakEnd = ''; }
-  else if (/^\d{2}:\d{2}$/.test(c.bs || '') && /^\d{2}:\d{2}$/.test(c.be || '')) { r.breakStart = c.bs; r.breakEnd = c.be; }
+  if (c.nb) { r.breakStart = ''; r.breakEnd = ''; r.breakStart2 = ''; r.breakEnd2 = ''; }
+  else {
+    if (/^\d{2}:\d{2}$/.test(c.bs || '') && /^\d{2}:\d{2}$/.test(c.be || '')) { r.breakStart = c.bs; r.breakEnd = c.be; }
+    if (/^\d{2}:\d{2}$/.test(c.bs2 || '') && /^\d{2}:\d{2}$/.test(c.be2 || '')) { r.breakStart2 = c.bs2; r.breakEnd2 = c.be2; }
+  }
   return r;
 }
 /** Kunci link pribadi guru (tanpa login): hash dari id guru + garam rahasia di Script Properties. */
@@ -816,10 +819,11 @@ function slotsFor_(t, dur, only) {
   const out = [], s = toMin_(t.start || '08:00'), e = toMin_(t.end || '12:00');
   const d = parseInt(dur, 10) || parseInt(t.duration, 10) || 15, g = parseInt(t.gap, 10) || 0;
   if (d < 5) return out;
-  const bs = t.breakStart && t.breakEnd ? toMin_(t.breakStart) : -1, be = bs >= 0 ? toMin_(t.breakEnd) : -1;
+  const br = [[t.breakStart, t.breakEnd], [t.breakStart2, t.breakEnd2]].filter(b => b[0] && b[1]).map(b => [toMin_(b[0]), toMin_(b[1])]);
   String(t.dates || '').split(',').map(x => x.trim()).filter(Boolean).sort().filter(x => !only || x === only).forEach(date => {
     for (let m = s; m + d <= e; m += d + g) {
-      if (bs >= 0 && m < be && m + d > bs) { m = be - d - g; continue; } // lewati jam istirahat
+      const x = br.find(b => m < b[1] && m + d > b[0]);
+      if (x) { m = x[1] - d - g; continue; } // lewati jam istirahat (maks. 2)
       out.push({ date: date, time: fromMin_(m), end: fromMin_(m + d) });
     }
   });

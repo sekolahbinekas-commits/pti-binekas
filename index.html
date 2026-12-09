@@ -269,14 +269,14 @@ const clsOf=t=>String(t.classes||'').split('|').map(x=>x.trim()).filter(Boolean)
 const clsSort=a=>a.sort((x,y)=>((ALLC.indexOf(x)+1)||99)-((ALLC.indexOf(y)+1)||99)||x.localeCompare(y));
 function slotsFor(t,dur,only){const out=[];let ds=String(t.dates||'').split(',').map(s=>s.trim()).filter(Boolean).sort();if(only)ds=ds.filter(x=>x===only);
   const s=toMin(t.start||'08:00'),e=toMin(t.end||'12:00'),d=+dur||+t.duration||15,g=+t.gap||0;if(d<5)return out;
-  const bs=t.breakStart&&t.breakEnd?toMin(t.breakStart):-1,be=bs>=0?toMin(t.breakEnd):-1;
-  for(const date of ds)for(let m=s;m+d<=e;m+=d+g){if(bs>=0&&m<be&&m+d>bs){m=be-d-g;continue}out.push({date,time:fromMin(m),end:fromMin(m+d)})}return out}
+  const br=[[t.breakStart,t.breakEnd],[t.breakStart2,t.breakEnd2]].filter(b=>b[0]&&b[1]).map(b=>[toMin(b[0]),toMin(b[1])]);
+  for(const date of ds)for(let m=s;m+d<=e;m+=d+g){const x=br.find(b=>m<b[1]&&m+d>b[0]);if(x){m=x[1]-d-g;continue}out.push({date,time:fromMin(m),end:fromMin(m+d)})}return out}
 
 /* ---------- Pengaturan per kelas ---------- */
 const cfgAll=s=>{try{const o=JSON.parse((s&&s.classCfg)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}};
 const forCls=(t,cls,s)=>{const c=cfgAll(s)[cls];if(!c)return t;const r={...t},ok=v=>/^\d{2}:\d{2}$/.test(v||'');
   if(ok(c.start))r.start=c.start;if(ok(c.end))r.end=c.end;if(c.gap!==undefined&&c.gap!=='')r.gap=String(+c.gap||0);
-  if(c.nb){r.breakStart='';r.breakEnd=''}else if(ok(c.bs)&&ok(c.be)){r.breakStart=c.bs;r.breakEnd=c.be}return r};
+  if(c.nb){r.breakStart='';r.breakEnd='';r.breakStart2='';r.breakEnd2=''}else{if(ok(c.bs)&&ok(c.be)){r.breakStart=c.bs;r.breakEnd=c.be}if(ok(c.bs2)&&ok(c.be2)){r.breakStart2=c.bs2;r.breakEnd2=c.be2}}return r};
 
 /* ---------- Aturan hari & durasi PTI ---------- */
 const MUN=10;/* menit munakosyah di akhir sesi wali kelas */
@@ -826,13 +826,14 @@ function capInfo(D,cls){const cfg=cfgAll(D.settings)[cls]||{},n=+cfg.n||0,act=D.
   const need=rows.filter(r=>r.cat!=='tasmi');const short=need.filter(r=>r.cap<n);const min=need.length?Math.min(...need.map(r=>r.cap)):0;
   return{n,ppi:+cfg.ppi||0,short,min,has:need.length}}
 function renderAK(){const D=A.D,C=cfgAll(D.settings);const info=ALLC.map(c=>[c,capInfo(D,c)]);const bad=info.filter(([c,i])=>i.n&&i.short.length);
-  $('#a-k').innerHTML=`<div class="card"><h2>Pengaturan per kelas</h2><p class="sub">Isi jumlah siswa dan PPI tiap kelas, dan (jika perlu) jam khusus kelas itu. Kolom jam yang dikosongkan memakai pengaturan guru. Contoh: Level 1 tanpa istirahat pagi, centang "Tanpa istirahat". Berlaku untuk semua guru yang mengajar kelas itu.</p>
+  $('#a-k').innerHTML=`<div class="card"><h2>Pengaturan per kelas</h2><p class="sub">Isi jumlah siswa dan PPI tiap kelas, dan (jika perlu) jam khusus kelas itu. Kolom jam yang dikosongkan memakai pengaturan guru. Bisa dua jam istirahat (mis. 09.00–09.30 dan 11.30–12.30). Untuk kelas tanpa istirahat, centang "Tanpa". Berlaku untuk semua guru yang mengajar kelas itu.</p>
   ${bad.length?`<div class="warn"><b>${bad.length} kelas slotnya kurang:</b> ${bad.map(([c,i])=>esc(c)+' (kurang '+(i.n-i.min)+' slot)').join(', ')}</div>`:`<p class="hint">${info.some(([c,i])=>i.n)?'Semua kelas yang sudah diisi jumlah siswanya, slotnya cukup.':'Isi jumlah siswa untuk melihat kecukupan slot.'}</p>`}
-  <div style="overflow:auto"><table class="stack" id="kt"><thead><tr><th>Kelas</th><th>Siswa</th><th>PPI</th><th>Mulai</th><th>Selesai</th><th>Jeda (mnt)</th><th>Istirahat</th><th>Tanpa</th><th>Slot</th></tr></thead><tbody>
+  <div style="overflow:auto"><table class="stack" id="kt"><thead><tr><th>Kelas</th><th>Siswa</th><th>PPI</th><th>Mulai</th><th>Selesai</th><th>Jeda (mnt)</th><th>Istirahat 1</th><th>Istirahat 2</th><th>Tanpa</th><th>Slot</th></tr></thead><tbody>
   ${info.map(([c,i])=>{const v=C[c]||{};return `<tr data-c="${esc(c)}"><td><b>${esc(c)}</b></td>
    <td><input type="number" min="0" class="k-n" value="${esc(v.n||'')}" style="width:70px"></td><td><input type="number" min="0" class="k-ppi" value="${esc(v.ppi||'')}" style="width:60px"></td>
    <td><input type="time" class="k-s" value="${esc(v.start||'')}"></td><td><input type="time" class="k-e" value="${esc(v.end||'')}"></td><td><input type="number" min="0" class="k-g" value="${esc(v.gap===undefined?'':v.gap)}" style="width:64px"></td>
    <td style="white-space:nowrap"><input type="time" class="k-bs" value="${esc(v.bs||'')}"> – <input type="time" class="k-be" value="${esc(v.be||'')}"></td>
+   <td style="white-space:nowrap"><input type="time" class="k-bs2" value="${esc(v.bs2||'')}"> – <input type="time" class="k-be2" value="${esc(v.be2||'')}"></td>
    <td><input type="checkbox" class="k-nb" ${v.nb?'checked':''}></td>
    <td>${!i.n?'<span class="muted">–</span>':i.short.length?`<span class="badge x" title="${esc(i.short.map(x=>x.name+': '+x.cap).join(', '))}">${i.min}/${i.n} kurang</span>`:`<span class="badge">${i.min}/${i.n} cukup</span>`}</td></tr>`}).join('')}
   </tbody></table></div>
@@ -842,6 +843,7 @@ $('#a-k').addEventListener('click',async e=>{if(e.target.id!=='ksave')return;con
   $$('#kt tbody tr').forEach(tr=>{const c=tr.dataset.c,q=k=>tr.querySelector('.k-'+k),v={};
     if(q('n').value)v.n=+q('n').value;if(q('ppi').value)v.ppi=+q('ppi').value;if(q('s').value)v.start=q('s').value;if(q('e').value)v.end=q('e').value;if(q('g').value!=='')v.gap=+q('g').value;
     if(q('nb').checked)v.nb=1;else if(q('bs').value||q('be').value){if(!q('bs').value||!q('be').value||q('be').value<=q('bs').value)bad.push(c);else{v.bs=q('bs').value;v.be=q('be').value}}
+    if(!v.nb&&(q('bs2').value||q('be2').value)){if(!q('bs2').value||!q('be2').value||q('be2').value<=q('bs2').value)bad.push(c);else{v.bs2=q('bs2').value;v.be2=q('be2').value}}
     if(v.start&&v.end&&v.end<=v.start)bad.push(c);if(Object.keys(v).length)o[c]=v});
   if(bad.length)return toast('Jam belum benar di kelas: '+[...new Set(bad)].join(', '),1);
   busy(e.target,1,'Menyimpan…');try{await call('adminSaveSettings',{classCfg:JSON.stringify(o)});toast('Pengaturan kelas tersimpan');await reload()}catch(err){toast(err.message,1);busy(e.target,0)}});
