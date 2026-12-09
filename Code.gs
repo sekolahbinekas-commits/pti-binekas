@@ -27,7 +27,7 @@ const B_COLS = ['code', 'teacherId', 'teacherName', 'room', 'date', 'time', 'end
 const DEFAULT_SETTINGS = {
   title: 'Pendaftaran PTI',
   subtitle: 'SD Binekas · Semester 1 TA 2026/2027',
-  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, link Google Meet dikirim otomatis ke email Anda setelah mendaftar.',
+  info: 'Senin–Selasa, 21–22 Desember 2026.\nHomeroom Teachers dan Subject Teachers: 15 menit per sesi.\nMohon datang 5 menit sebelum jadwal. Untuk sesi online, Homeroom Teachers menghubungi melalui video call WhatsApp, sedangkan Subject Teachers memakai Google Meet (link dikirim otomatis ke email Anda setelah mendaftar).',
   open: 'true',
   publicUrl: '', // alamat halaman (mis. GitHub Pages). Kosong = pakai URL Web App Apps Script
   notifyEmail: 'pti.sdbinekas@gmail.com', // email panitia: semua notifikasi (booking baru, batal, minta pindah) masuk ke sini; juga jadi Reply-To email orang tua
@@ -137,8 +137,9 @@ function getPublicData() {
 function meetOf_(b) {
   if (!b || b.mode !== 'Online') return '';
   const t = rows_(SH.T, T_COLS).find(x => x.id === b.teacherId);
-  return t && t.meet ? t.meet : '';
+  return t && t.meet && catOf_(t) === 'bidang' ? t.meet : ''; // homeroom & munaqosyah: video call WhatsApp, bukan Meet
 }
+function tObj_(b) { return rows_(SH.T, T_COLS).find(x => x.id === b.teacherId) || {}; }
 function withMeet_(b) { return b ? Object.assign({}, b, { meet: meetOf_(b) }) : b; }
 
 function createBooking(p) {
@@ -858,7 +859,7 @@ function teacherSchedule(id, key) {
   const list = rows_(SH.B, B_COLS).filter(b => b.status === 'Aktif' && b.teacherId === id)
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
     .map(b => ({ date: b.date, time: b.time, end: b.end, parentName: b.parentName, studentName: b.studentName, studentClass: b.studentClass, mode: b.mode, topic: b.topic, ppi: b.ppi, attend: b.attend, munName: b.munName || '' }));
-  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room, meet: t.meet || '' }, bookings: list };
+  return { title: s.title || 'PTI', subtitle: s.subtitle || '', teacher: { name: t.name, unit: t.unit, kelas: t.kelas, room: t.room, meet: catOf_(t) === 'bidang' ? (t.meet || '') : '' }, bookings: list };
 }
 function durFor_(t, ppi) { return catOf_(t) === 'kelas' ? (ppi ? 30 : 15) : (parseInt(t.duration, 10) || 15); } // slot tampil 15 menit; sesi wali kelas bergeser tiap 15 menit
 function slotsFor_(t, dur, only) {
@@ -956,7 +957,7 @@ function mailParent_(b, s, kind, note) {
   const k = MAIL[kind] || MAIL.baru, url = appUrl_();
   const cekUrl = url ? url + '?view=cek&code=' + encodeURIComponent(b.code) : '';
   const meet = meetOf_(b);
-  const tempat = b.mode === 'Online' ? (meet ? 'Online (Google Meet)' : 'Online (link Google Meet dikirim guru)') : (b.room || 'Di sekolah');
+  const tempat = b.mode === 'Online' ? (meet ? 'Online (Google Meet)' : (catOf_(tObj_(b)) === 'bidang' ? 'Online (link Google Meet dikirim guru)' : 'Online (video call WhatsApp, guru yang menghubungi Anda)')) : (b.room || 'Di sekolah');
   let inner = '<p style="font-size:15px;line-height:1.55;color:#3d3f55;margin:0 0 18px">Halo <b>' + h_(b.parentName) + '</b>,<br>' + h_(k.lead) + '</p>';
   if (kind !== 'batal') {
     inner += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3fc;border-radius:14px;margin:0 0 18px"><tr><td style="padding:18px 20px">' +
