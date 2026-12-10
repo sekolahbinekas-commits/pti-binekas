@@ -15,7 +15,7 @@
 const SH = { T: 'Guru', B: 'Booking', S: 'Pengaturan', W: 'Tunggu' };
 const W_COLS = ['id', 'teacherId', 'teacherName', 'studentClass', 'parentName', 'studentName', 'email', 'createdAt', 'status']; // daftar tunggu: status Menunggu / Diberi tahu
 // unit = bidang studi, kelas = keterangan level, classes = kelas yang diajar (dipisah "|")
-const T_COLS = ['id', 'name', 'unit', 'kelas', 'room', 'email', 'dates', 'start', 'end', 'duration', 'gap', 'active', 'classes', 'breakStart', 'breakEnd', 'modes', 'cat', 'meet'];
+const T_COLS = ['id', 'name', 'unit', 'kelas', 'room', 'email', 'dates', 'start', 'end', 'duration', 'gap', 'active', 'classes', 'breakStart', 'breakEnd', 'modes', 'cat', 'meet', 'breakStart2', 'breakEnd2'];
 // cat: 'kelas' = guru kelas, 'bidang' = guru bidang studi, 'tasmi' = tasmi
 const CATS = ['kelas', 'bidang', 'tasmi'];
 // modes: 'both' = tatap muka & online, 'online' = hanya online, 'offline' = hanya tatap muka
@@ -103,7 +103,7 @@ function isiDataGuruBinekas() {
   const C = ['1 Gumujeng', '1 Someah', '2 Gentur', '2 Rancage', '3 Calakan', '3 Rancingeus', '3 Singer', '4 Gumanti', '4 Jatmika',
     '4 Marahmay', '5 Binangkit', '5 Macakal', '5 Rucita', '6 Gumilang', '6 Sonagar', '6 Parigel'];
   const lv = (a, b) => C.filter(c => +c[0] >= a && +c[0] <= b).join('|');
-  const base = { room: '', email: '', dates: '2026-12-21,2026-12-22', start: '08:00', end: '16:00', gap: '0', breakStart: '11:30', breakEnd: '12:30', modes: 'both' };
+  const base = { room: '', email: '', dates: '2026-12-21,2026-12-22', start: '08:00', end: '16:00', gap: '0', breakStart: '11:30', breakEnd: '12:30', breakStart2: '09:00', breakEnd2: '09:30', modes: 'both' };
   const list = [];
   [['Pak Anggi', 'Sport', 'Level 1–3', 1, 3], ['Pak Yopi', 'Music', 'Level 1–4', 1, 4], ['Pak Agam', 'Sport', 'Level 4–6', 4, 6],
     ['Pak Aldy', 'Music', 'Level 5–6', 5, 6], ['Bu Irena Putri', 'Berenang', 'Perempuan · Level 1–6', 1, 6], ['Pak Riffa', 'Berenang', 'Laki-laki · Level 3–4', 3, 4],
@@ -340,6 +340,9 @@ function adminSaveTeacher(token, t) {
   if (toMin_(rec.end) <= toMin_(rec.start)) throw new Error('Jam selesai harus setelah jam mulai.');
   if (rec.breakStart || rec.breakEnd) {
     if (!/^\d{2}:\d{2}$/.test(rec.breakStart) || !/^\d{2}:\d{2}$/.test(rec.breakEnd) || toMin_(rec.breakEnd) <= toMin_(rec.breakStart)) throw new Error('Jam istirahat belum benar.');
+  }
+  if (rec.breakStart2 || rec.breakEnd2) {
+    if (!/^\d{2}:\d{2}$/.test(rec.breakStart2) || !/^\d{2}:\d{2}$/.test(rec.breakEnd2) || toMin_(rec.breakEnd2) <= toMin_(rec.breakStart2)) throw new Error('Jam istirahat ke-2 belum benar.');
   }
   rec.duration = String(Math.max(5, parseInt(rec.duration, 10) || 15));
   rec.gap = String(Math.max(0, parseInt(rec.gap, 10) || 0));
@@ -1361,8 +1364,11 @@ function sheet_(name, cols) {
     sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@'); // simpan semua sebagai teks
     sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
     sh.setFrozenRows(1);
-  } else if (sh.getMaxColumns() >= cols.length && String(sh.getRange(1, cols.length).getValue()) !== cols[cols.length - 1]) {
-    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); // tambah kolom baru di header
+  } else {
+    if (sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
+    if (String(sh.getRange(1, cols.length).getValue()) !== cols[cols.length - 1]) {
+      sh.getRange(1, 1, 1, cols.length).setNumberFormat('@').setValues([cols]).setFontWeight('bold'); // tambah kolom baru di header
+    }
   }
   return sh;
 }
