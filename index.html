@@ -1080,15 +1080,53 @@ $('#a-u').addEventListener('click',async e=>{const id=e.target.id;
    START
    ================================================================= */
 let parentStarted=false;S.prof=loadProf();
+/* ---------- Timer sesi (halaman guru): hitung mundur sisa waktu, 1 menit terakhir bunyi + layar merah ---------- */
+const tmrNow=()=>typeof window.__tmrNow==='function'?window.__tmrNow():Date.now();
+const tmrMs=(d,t)=>Date.parse(d+'T'+t+':00+07:00');
+const tmrFmt=ms=>{ms=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60,p=n=>String(n).padStart(2,'0');return (h?h+':':'')+p(m)+':'+p(s)};
+let TMR={bk:[],teacher:null,ac:null,sound:false,fired:{},pip:null,iv:null};window.TMRDBG=TMR;
+function tmrBeep(freq,dur,vol){if(!TMR.sound)return;try{const ac=TMR.ac||(TMR.ac=new (window.AudioContext||window.webkitAudioContext)());if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq;g.gain.value=vol||.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur/1000)}catch(e){}}
+function tmrState(){const now=tmrNow(),L=TMR.bk.map(b=>({b,s:tmrMs(b.date,b.time),e:tmrMs(b.date,b.end)})).sort((x,y)=>x.s-y.s);
+  const cur=L.find(x=>x.s<=now&&now<x.e);
+  if(cur){const rem=cur.e-now,who=cur.b.studentName+(cur.b.studentClass?' · '+cur.b.studentClass:''),info=cur.b.time+'–'+cur.b.end+' · '+(cur.b.mode||'');
+    const nx=L.find(x=>x.s>=cur.e&&x!==cur);
+    if(rem<=60000)return{k:'last',big:tmrFmt(rem),top:'1 MENIT TERAKHIR',who,info,rem,code:cur.b.code||cur.b.time,next:nx};
+    return{k:'run',big:tmrFmt(rem),top:'Sesi berjalan · sisa waktu',who,info,rem,code:cur.b.code||cur.b.time,next:nx}}
+  const nx=L.find(x=>x.s>now);
+  if(nx){const gap=nx.s-now,same=tmrMs(nx.b.date,'00:00')<=now&&now<tmrMs(nx.b.date,'00:00')+864e5;
+    return{k:'wait',big:same?tmrFmt(gap):'—',top:same?'Sesi berikutnya dimulai dalam':'Sesi berikutnya '+fmtDate(nx.b.date),who:nx.b.studentName+(nx.b.studentClass?' · '+nx.b.studentClass:''),info:nx.b.time+'–'+nx.b.end+' · '+(nx.b.mode||''),rem:gap,next:null}}
+  return{k:'none',big:'—',top:'Tidak ada sesi lagi',who:'',info:'',rem:0}}
+function tmrHtml(v,big){const col={run:['#eef0ff','#241c80'],wait:['#f3f4f7','#555a78'],none:['#f3f4f7','#777'],last:['#c62828','#fff']}[v.k],pulse=v.k==='last'&&v.rem%1000<500;
+  const sz=v.k==='last'?(big?'min(34vw,150px)':'72px'):(big?'min(22vw,90px)':'46px');
+  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;background:${col[0]};color:${col[1]};padding:${big?'14px':'14px 16px'};border-radius:${big?'0':'14px'};text-align:center;${big?'min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;':''}${v.k==='last'&&pulse?'filter:brightness(1.25);':''}">
+  <div style="font-size:13px;font-weight:700;letter-spacing:.04em;opacity:.9">${esc(v.top)}</div>
+  <div style="font-size:${sz};font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;margin:6px 0">${esc(v.big)}</div>
+  <div style="font-size:15px;font-weight:700">${esc(v.who)}</div><div style="font-size:12.5px;opacity:.85">${esc(v.info)}</div>
+  ${v.k==='run'&&v.next?`<div style="font-size:12px;opacity:.75;margin-top:6px">Berikutnya: ${esc(v.next.b.time)} · ${esc(v.next.b.studentName)}</div>`:''}</div>`}
+function tmrTick(){const v=tmrState();
+  if(v.code){const k=v.code;
+    if(v.k==='last'&&!TMR.fired[k+'|1']){TMR.fired[k+'|1']=1;tmrBeep(880,350,.3);setTimeout(()=>tmrBeep(880,350,.3),450);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+    if(v.k==='last'&&v.rem<=5000&&v.rem>0){const s=Math.ceil(v.rem/1000);if(!TMR.fired[k+'|t'+s]){TMR.fired[k+'|t'+s]=1;tmrBeep(660,120,.2)}}
+    if(v.k==='last'&&v.rem<=1000&&!TMR.fired[k+'|0']){TMR.fired[k+'|0']=1;tmrBeep(520,900,.35);try{navigator.vibrate&&navigator.vibrate(600)}catch(e){}}}
+  const el=document.getElementById('tmr');if(el&&el.firstChild&&el.querySelector('#tmrBox'))el.querySelector('#tmrBox').innerHTML=tmrHtml(v,false);
+  const p=TMR.pip;if(p&&!p.closed){try{p.document.body.innerHTML=tmrHtml(v,true)}catch(e){}}return v}
+function tmrInit(bk,teacher){TMR.bk=bk;TMR.teacher=teacher;clearInterval(TMR.iv);const el=$('#tmr');if(!el)return;
+  el.innerHTML=`<div id="tmrBox"></div><p style="margin:8px 0 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm" id="tmrSnd">🔇 Aktifkan suara</button><button class="btn sm" id="tmrPip">⧉ Jendela timer melayang</button>${teacher&&teacher.meet?`<a class="btn sm ghost" href="${esc(teacher.meet)}" target="_blank" rel="noopener">Buka Google Meet</a>`:''}<span class="muted" style="font-size:12px">Biarkan halaman ini terbuka. 1 menit sebelum sesi selesai layar merah dan berbunyi.</span></p>`;
+  $('#tmrSnd').onclick=e=>{TMR.sound=!TMR.sound;e.target.textContent=TMR.sound?'🔊 Suara aktif':'🔇 Aktifkan suara';if(TMR.sound)tmrBeep(660,200,.2)};
+  $('#tmrPip').onclick=async()=>{try{
+    if(window.documentPictureInPicture){const w=await documentPictureInPicture.requestWindow({width:340,height:230});w.document.body.style.margin='0';TMR.pip=w;w.addEventListener('pagehide',()=>{TMR.pip=null});w.setInterval(tmrTick,250)}
+    else{const w=window.open('','ptitimer','width=340,height=240,popup=yes');if(!w)return toast('Pop-up diblokir browser',1);w.document.title='Timer PTI';w.document.body.style.margin='0';TMR.pip=w;w.setInterval(tmrTick,250)}
+    tmrTick()}catch(err){toast('Tidak bisa membuka jendela timer: '+err.message,1)}};
+  TMR.iv=setInterval(tmrTick,250);tmrTick()}
 async function renderGuru(){const box=$('#G'),h=location.hash.slice(6),i=h.lastIndexOf('.'),id=h.slice(0,i),key=h.slice(i+1);document.title='Jadwal PTI Guru';
   box.innerHTML='<p class="muted" style="padding:20px">Memuat jadwal…</p>';
   try{const d=await api('teacherSchedule',id,key),bk=d.bookings||[];const days=[...new Set(bk.map(b=>b.date))];
     const sl=d.slots||[],dates=[...new Set(sl.map(x=>x.date).concat(bk.map(x=>x.date)))].sort();
     const rowsOf=dt=>{const day=bk.filter(x=>x.date===dt),rows=[],ts=new Set();sl.filter(x=>x.date===dt).forEach(x=>{ts.add(x.time);const bs=day.filter(y=>y.time===x.time);if(bs.length)bs.forEach(y=>rows.push(y));else rows.push({time:x.time,end:x.end,empty:true})});day.filter(y=>!ts.has(y.time)).forEach(y=>rows.push(y));rows.sort((p,q)=>p.time.localeCompare(q.time));const bz=rows.filter(r=>!r.empty);return rows.filter(r=>!r.empty||!bz.some(b=>toMin(b.time)<toMin(r.end)&&toMin(b.end)>toMin(r.time)))};
     box.innerHTML=`<div class="card gx"><h2 style="margin:0 0 2px">${esc(d.teacher.name)}</h2><p class="sub" style="margin:0 0 8px">${esc(d.title||'PTI')}${d.subtitle?' · '+esc(d.subtitle):''}${d.teacher.room?' · Ruang '+esc(d.teacher.room):''}</p>
-    ${d.teacher.meet?`<div class="note" style="white-space:normal">Link Google Meet Anda untuk sesi online: <a href="${esc(d.teacher.meet)}" target="_blank" rel="noopener"><b>${esc(d.teacher.meet)}</b></a></div>`:''}<p class="noprint"><b>${bk.length}</b> sesi terjadwal. <button class="btn sm" onclick="window.print()">Cetak</button> <button class="btn sm" id="gref">Muat ulang</button></p>
+    ${d.teacher.meet?`<div class="note" style="white-space:normal">Link Google Meet Anda untuk sesi online: <a href="${esc(d.teacher.meet)}" target="_blank" rel="noopener"><b>${esc(d.teacher.meet)}</b></a></div>`:''}<div id="tmr" class="noprint"></div><p class="noprint"><b>${bk.length}</b> sesi terjadwal. <button class="btn sm" onclick="window.print()">Cetak</button> <button class="btn sm" id="gref">Muat ulang</button></p>
     ${dates.length?dates.map(dt=>`<h3 style="margin:18px 0 6px">${esc(fmtDate(dt))}</h3><div class="gxw"><table class="gxt"><thead><tr><th>Jam</th><th>Orang tua</th><th>Anak</th><th>Kelas</th><th>Mode</th><th>Topik</th><th>Kode</th><th>Hadir</th><th>Catatan</th></tr></thead><tbody>${rowsOf(dt).map(r=>r.empty?`<tr><td class="gj">${esc(r.time)}–${esc(r.end)}</td><td class="ge">— kosong —</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`:`<tr><td class="gj">${esc(r.time)}–${esc(r.end)}</td><td>${esc(r.parentName)}</td><td>${esc(r.studentName)}${r.ppi==='Ya'?' <span class="badge">PPI</span>':''}</td><td>${esc(r.studentClass)}</td><td>${esc(r.mode)}</td><td>${esc(r.topic||'')}</td><td>${esc(r.code||'')}</td><td>${esc(r.attend||'')}</td><td></td></tr>`).join('')}</tbody></table></div>`).join(''):'<p class="muted">Belum ada jadwal.</p>'}</div>`;
-    $('#gref').onclick=renderGuru}
+    tmrInit(bk,d.teacher);$('#gref').onclick=renderGuru}
   catch(err){box.innerHTML='<div class="card"><h2>Link tidak valid</h2><p class="muted">'+esc(err.message)+' Minta link terbaru ke admin PTI.</p></div>'}}
 function start(){const pg=PAGE();$('#P').hidden=pg!=='parent';$('#A').hidden=pg!=='admin';$('#G').hidden=pg!=='guru';if(pg==='guru'){$('#demo').hidden=true;return renderGuru()}
   $('#dmP').classList.toggle('on',pg==='parent');$('#dmA').classList.toggle('on',pg==='admin');
