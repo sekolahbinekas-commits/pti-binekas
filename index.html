@@ -307,7 +307,7 @@ function dayFor(ts,cat,cls){const d=[...new Set(ts.filter(t=>catOf(t)===cat).fla
   if(d.length<2||!lvOfC(cls))return '';const odd=lvOfC(cls)%2===1;return cat==='kelas'?(odd?d[0]:d[1]):(odd?d[1]:d[0])}
 function levelsOn(ts,cat,date){const d=[...new Set(ts.filter(t=>catOf(t)===cat).flatMap(t=>String(t.dates||'').split(',').map(s=>s.trim()).filter(Boolean)))].sort();
   if(d.length<2||(date!==d[0]&&date!==d[1]))return '';const first=date===d[0];return (cat==='kelas'?first:!first)?'1, 3, 5':'2, 4, 6'}
-const shownEnd=(t,x,ppi)=>x.end;/* orang tua hanya melihat sesi homeroom; Munaqosyah diatur sekolah */
+const shownEnd=(t,x,ppi)=>catOf(t)==='kelas'&&!ppi?fromMin(toMin(x.time)+30):x.end;/* blok 30 menit (homeroom + munaqosyah otomatis); Munaqosyah tidak disebut ke orang tua */
 const sesiTxt=t=>'Sesi '+durFor(t,false)+' menit'+'';
 const durFor=(t,ppi)=>catOf(t)==='kelas'?(ppi?30:15):(+t.duration||15);
 
@@ -438,8 +438,11 @@ function go(n){if(n>=1&&n<4&&!S.kc)n=0;S.step=n;if(!isOn(S.settings.open))return
   $$('.steps li').forEach((li,i)=>{li.classList.toggle('on',i===n);li.classList.toggle('done',i<n)});
   if(n===0)renderId();if(n===1)renderTeachers();if(n===2)renderSlots();if(n===3)renderForm();if(n===4)renderDone();window.scrollTo({top:0,behavior:'smooth'})}
 const isBusy=(tid,d,s,e)=>S.busy?S.busy.some(x=>x[0]===tid&&x[1]===d&&x[2]<toMin(e)&&toMin(s)<x[3]):S.taken.has(key(tid,d,s));
-const pSlots=t=>slotsFor(forCls(t,S.kc,S.settings),durFor(t,S.ppi),dayFor(S.teachers,catOf(t),S.kc));
-const freeCount=t=>pSlots(t).filter(s=>!isBusy(t.id,s.date,s.time,s.end)).length;
+/* Wali kelas (reguler): orang tua memilih blok 30 menit (homeroom 15 + munaqosyah 15 otomatis), jadi hanya jam kelipatan 30 menit dari jam mulai kelas yang tampil. */
+const pSlots=t=>{const c=forCls(t,S.kc,S.settings),a=slotsFor(c,durFor(t,S.ppi),dayFor(S.teachers,catOf(t),S.kc));if(catOf(t)!=='kelas'||S.ppi)return a;const st=toMin(c.start||'08:00');return a.filter(x=>(toMin(x.time)-st)%30===0)};
+const munBusy=(t,s)=>{if(catOf(t)!=='kelas'||S.ppi)return false;const m=S.teachers.find(x=>catOf(x)==='tasmi'&&clsOf(x).includes(S.kc));return !!m&&isBusy(m.id,s.date,s.end,fromMin(toMin(s.end)+MUN))};
+const slotBusy=(t,s)=>isBusy(t.id,s.date,s.time,s.end)||munBusy(t,s);
+const freeCount=t=>pSlots(t).filter(s=>!slotBusy(t,s)).length;
 const PK='pti-binekas-ortu';
 function loadProf(){try{const p=JSON.parse(localStorage.getItem(PK));return p&&p.email?p:null}catch(e){return null}}
 function saveProf(p){S.prof=p;try{p?localStorage.setItem(PK,JSON.stringify(p)):localStorage.removeItem(PK)}catch(e){}}
@@ -464,12 +467,12 @@ function renderTeachers(){
   $('#tlist').innerHTML=(dd?`<p class="hint" style="margin:0 0 8px">Jadwal kelas ${esc(S.kc)}: <b>${esc(fmtDate(dd))}</b>${levelsOn(S.teachers,S.cat,dd)?' (Level '+levelsOn(S.teachers,S.cat,dd)+')':''}</p>`:'')+(list.length?list.map(t=>{const f=freeCount(t);return f?`<button class="tcard" data-t="${esc(t.id)}">${tHead(t,ex(t))}<span class="free">${f} jam kosong</span></button>`:`<div class="tcard full">${tHead(t,ex(t))}<span class="free none">Penuh</span><button class="wl" data-w="${esc(t.id)}">Beri tahu saya jika ada yang batal</button></div>`}).join(''):'<p class="empty">Belum ada jadwal untuk pilihan ini.</p>')}
 function renderSlots(){const t=T();if(!t)return go(1);const sl=pSlots(t);const ds=[...new Set(sl.map(s=>s.date))];
   $('#pickT').innerHTML=tHead(t,[catOf(t)==='bidang'?t.unit:'Homeroom '+S.kc,sesiTxt(t),modesOf(t)==='online'?'Online saja':modesOf(t)==='offline'?'Tatap muka saja':t.room].filter(Boolean).join(' · '))+'<button class="link" data-go="1">Ganti</button>';
-  const fr=d=>sl.filter(s=>s.date===d&&!isBusy(t.id,d,s.time,s.end)).length;
+  const fr=d=>sl.filter(s=>s.date===d&&!slotBusy(t,s)).length;
   if(!ds.includes(S.date))S.date=ds.find(d=>fr(d))||ds[0]||'';
   $('#dates').innerHTML=ds.map(d=>`<button class="chip ${d===S.date?'on':''}" data-d="${esc(d)}">${esc(fmtShort(d))}${levelsOn(S.teachers,catOf(t),d)?' (Level '+levelsOn(S.teachers,catOf(t),d)+')':''}<small>${fr(d)} kosong</small></button>`).join('');
   const day=sl.filter(s=>s.date===S.date);
-  $('#slots').innerHTML=day.length?day.map(s=>{const tk=isBusy(t.id,s.date,s.time,s.end);return `<button class="slot ${S.time===s.time?'on':''}" data-h="${esc(s.time)}" ${tk?'disabled':''}>${esc(s.time)}<small>${tk?'Terisi':'s.d. '+esc(shownEnd(t,s,S.ppi))}</small></button>`}).join(''):'<p class="empty">Belum ada jam untuk hari ini.</p>';
-  $('#toData').disabled=!S.time||!selSlot()||isBusy(t.id,S.date,S.time,selSlot().end)}
+  $('#slots').innerHTML=day.length?day.map(s=>{const tk=slotBusy(t,s);return `<button class="slot ${S.time===s.time?'on':''}" data-h="${esc(s.time)}" ${tk?'disabled':''}>${esc(s.time)}<small>${tk?'Terisi':'s.d. '+esc(shownEnd(t,s,S.ppi))}</small></button>`}).join(''):'<p class="empty">Belum ada jam untuk hari ini.</p>';
+  $('#toData').disabled=!S.time||!selSlot()||slotBusy(t,selSlot())}
 const selSlot=()=>{const t=T();return t&&pSlots(t).find(s=>s.date===S.date&&s.time===S.time)};
 function renderForm(){const t=T(),s=selSlot();if(!t||!s)return go(2);
   const P=S.prof;if(P&&P.mode&&modesOf(t)==='both'){const r=$(`input[name=mode][value="${P.mode}"]`);if(r)r.checked=true}
