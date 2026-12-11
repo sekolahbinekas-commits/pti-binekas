@@ -307,7 +307,7 @@ function dayFor(ts,cat,cls){const d=[...new Set(ts.filter(t=>catOf(t)===cat).fla
   if(d.length<2||!lvOfC(cls))return '';const odd=lvOfC(cls)%2===1;return cat==='kelas'?(odd?d[0]:d[1]):(odd?d[1]:d[0])}
 function levelsOn(ts,cat,date){const d=[...new Set(ts.filter(t=>catOf(t)===cat).flatMap(t=>String(t.dates||'').split(',').map(s=>s.trim()).filter(Boolean)))].sort();
   if(d.length<2||(date!==d[0]&&date!==d[1]))return '';const first=date===d[0];return (cat==='kelas'?first:!first)?'1, 3, 5':'2, 4, 6'}
-const shownEnd=(t,x,ppi)=>catOf(t)==='kelas'&&!ppi?fromMin(toMin(x.time)+30):x.end;/* blok 30 menit (homeroom + munaqosyah otomatis); Munaqosyah tidak disebut ke orang tua */
+const shownEnd=(t,x,ppi)=>x.end;/* blok 30 menit (homeroom + munaqosyah otomatis); Munaqosyah tidak disebut ke orang tua */
 const sesiTxt=t=>'Sesi '+durFor(t,false)+' menit'+(catOf(t)==='kelas'?' · Munaqosyah sesi 15 menit':'');
 const durFor=(t,ppi)=>catOf(t)==='kelas'?(ppi?30:15):(+t.duration||15);
 
@@ -439,7 +439,7 @@ function go(n){if(n>=1&&n<4&&!S.kc)n=0;S.step=n;if(!isOn(S.settings.open))return
   if(n===0)renderId();if(n===1)renderTeachers();if(n===2)renderSlots();if(n===3)renderForm();if(n===4)renderDone();window.scrollTo({top:0,behavior:'smooth'})}
 const isBusy=(tid,d,s,e)=>S.busy?S.busy.some(x=>x[0]===tid&&x[1]===d&&x[2]<toMin(e)&&toMin(s)<x[3]):S.taken.has(key(tid,d,s));
 /* Wali kelas (reguler): orang tua memilih blok 30 menit (homeroom 15 + munaqosyah 15 otomatis), jadi hanya jam kelipatan 30 menit dari jam mulai kelas yang tampil. */
-const pSlots=t=>{const c=forCls(t,S.kc,S.settings),a=slotsFor(c,durFor(t,S.ppi),dayFor(S.teachers,catOf(t),S.kc));if(catOf(t)!=='kelas'||S.ppi)return a;const st=toMin(c.start||'08:00');return a.filter(x=>(toMin(x.time)-st)%30===0)};
+const pSlots=t=>{const c=forCls(t,S.kc,S.settings),a=slotsFor(c,durFor(t,S.ppi),dayFor(S.teachers,catOf(t),S.kc));return a};
 const munBusy=(t,s)=>{if(catOf(t)!=='kelas'||S.ppi)return false;const m=S.teachers.find(x=>catOf(x)==='tasmi'&&clsOf(x).includes(S.kc));return !!m&&isBusy(m.id,s.date,s.end,fromMin(toMin(s.end)+MUN))};
 const slotBusy=(t,s)=>isBusy(t.id,s.date,s.time,s.end)||munBusy(t,s);
 const freeCount=t=>pSlots(t).filter(s=>!slotBusy(t,s)).length;
