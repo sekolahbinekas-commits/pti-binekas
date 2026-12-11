@@ -307,8 +307,8 @@ function dayFor(ts,cat,cls){const d=[...new Set(ts.filter(t=>catOf(t)===cat).fla
   if(d.length<2||!lvOfC(cls))return '';const odd=lvOfC(cls)%2===1;return cat==='kelas'?(odd?d[0]:d[1]):(odd?d[1]:d[0])}
 function levelsOn(ts,cat,date){const d=[...new Set(ts.filter(t=>catOf(t)===cat).flatMap(t=>String(t.dates||'').split(',').map(s=>s.trim()).filter(Boolean)))].sort();
   if(d.length<2||(date!==d[0]&&date!==d[1]))return '';const first=date===d[0];return (cat==='kelas'?first:!first)?'1, 3, 5':'2, 4, 6'}
-const shownEnd=(t,x,ppi)=>catOf(t)==='kelas'&&!ppi?fromMin(toMin(x.time)+30):x.end;
-const sesiTxt=t=>'Sesi '+durFor(t,false)+' menit'+(catOf(t)==='kelas'?' · Munaqosyah sesi 15 menit':'');
+const shownEnd=(t,x,ppi)=>x.end;/* orang tua hanya melihat sesi homeroom; Munaqosyah diatur sekolah */
+const sesiTxt=t=>'Sesi '+durFor(t,false)+' menit'+'';
 const durFor=(t,ppi)=>catOf(t)==='kelas'?(ppi?30:15):(+t.duration||15);
 
 /* ---------- Backend demo (dipakai bila halaman tidak berjalan di Google Apps Script) ---------- */
@@ -421,7 +421,7 @@ function busy(btn,on,label){if(!btn)return;if(on){btn.dataset.l=btn.textContent;
 function copy(text,ok){navigator.clipboard.writeText(text).then(()=>toast(ok||'Disalin')).catch(()=>toast('Tidak bisa menyalin otomatis. Salin manual: '+text,1))}
 function gcal(b){const d=b.date.replace(/-/g,'');const q=new URLSearchParams({action:'TEMPLATE',text:'PTI dengan '+b.teacherName,dates:d+'T'+b.time.replace(':','')+'00/'+d+'T'+b.end.replace(':','')+'00',ctz:'Asia/Jakarta',details:'Kode booking: '+b.code+'\nAnak: '+b.studentName+' ('+b.studentClass+')\nMode: '+b.mode,location:b.room||''});return 'https://calendar.google.com/calendar/render?'+q}
 function shownEndB(b){const t=(typeof S!=='undefined'&&S.teachers||[]).find(x=>x.id===b.teacherId);return t&&!b.pair?shownEnd(t,b,b.ppi==='Ya'):b.end}
-function detail(b){return `<dl class="det"><dt>Guru</dt><dd>${esc(b.teacherName)}</dd><dt>Hari</dt><dd>${esc(fmtDate(b.date))}</dd><dt>Jam</dt><dd>${esc(b.time)}–${esc(shownEndB(b))} WIB</dd>${b.ppi==='Ya'?'<dt>PPI</dt><dd>Tambah 15 menit di ruangan lain (total 45 menit)</dd>':''}${b.munTime?`<dt>Rincian</dt><dd>Homeroom ${esc(b.time)}–${esc(b.munTime)}, munaqosyah ${esc(b.munTime)}–${esc(fromMin(toMin(b.munTime)+MUN))}${b.munName?' ('+esc(b.munName)+')':''}</dd>`:''}<dt>Tempat</dt><dd>${b.mode==='Online'?(b.meet?`Online · <a href="${esc(b.meet)}" target="_blank" rel="noopener">${esc(b.meet)}</a>`:(catOf((S.teachers||[]).find(x=>x.id===b.teacherId)||{})!=='bidang'?'Online (video call WhatsApp, guru yang menghubungi Anda)':'Online (link Google Meet dikirim ke email)')):esc(b.room||'Di sekolah')}</dd><dt>Anak</dt><dd>${esc(b.studentName)} · ${esc(b.studentClass)}</dd><dt>Orang tua</dt><dd>${esc(b.parentName)}</dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.topic?`<dt>Topik</dt><dd>${esc(b.topic)}</dd>`:''}</dl>`}
+function detail(b){return `<dl class="det"><dt>Guru</dt><dd>${esc(b.teacherName)}</dd><dt>Hari</dt><dd>${esc(fmtDate(b.date))}</dd><dt>Jam</dt><dd>${esc(b.time)}–${esc(shownEndB(b))} WIB</dd>${b.ppi==='Ya'?'<dt>PPI</dt><dd>Tambah 15 menit di ruangan lain (total 45 menit)</dd>':''}<dt>Tempat</dt><dd>${b.mode==='Online'?(b.meet?`Online · <a href="${esc(b.meet)}" target="_blank" rel="noopener">${esc(b.meet)}</a>`:(catOf((S.teachers||[]).find(x=>x.id===b.teacherId)||{})!=='bidang'?'Online (video call WhatsApp, guru yang menghubungi Anda)':'Online (link Google Meet dikirim ke email)')):esc(b.room||'Di sekolah')}</dd><dt>Anak</dt><dd>${esc(b.studentName)} · ${esc(b.studentClass)}</dd><dt>Orang tua</dt><dd>${esc(b.parentName)}</dd><dt>Email</dt><dd>${esc(b.email)}</dd>${b.topic?`<dt>Topik</dt><dd>${esc(b.topic)}</dd>`:''}</dl>`}
 function tHead(t,extra){return `<span class="av">${esc(initials(t.name))}</span><span class="tinfo"><b>${esc(t.name)}</b><small>${esc(extra)}</small></span>`}
 
 const PAGE=(()=>{const s=typeof SRV_PAGE==='string'?SRV_PAGE:'';if(location.hash.indexOf('#guru=')===0)return()=>'guru';if(s==='admin'||s==='parent')return()=>s;return()=>location.hash==='#admin'?'admin':location.hash.indexOf('#guru=')===0?'guru':'parent'})();
@@ -452,7 +452,7 @@ function renderTeachers(){
   const cats=['kelas','bidang'].filter(c=>S.kc&&S.teachers.some(t=>catOf(t)===c&&teachesC(t,S.kc)));
   if(!cats.includes(S.cat))S.cat=cats.length===1?cats[0]:'';
   $('#catSub').textContent=!cls.length?'Belum ada jadwal guru yang dibuka.':!S.kc?'Pilih kelas anak dulu.':(cats.length>1&&!S.cat)?'Mau bertemu Homeroom Teacher atau Subject Teachers?':S.cat==='bidang'?'Pilih pelajaran, lalu pilih gurunya.':'Pilih Homeroom Teacher, lalu pilih jadwalnya.';
-  $('#cats').innerHTML=cats.map(c=>{const d=dayFor(S.teachers,c,S.kc);return `<button class="cat ${S.cat===c?'on':''}" data-c="${c}"><b>${c==='bidang'?'Subject Teachers':'Homeroom Teacher &amp; Munaqosyah'}</b><small>${CATD[c]}${d?' · '+esc(fmtShort(d))+(levelsOn(S.teachers,c,d)?' (Level '+levelsOn(S.teachers,c,d)+')':''):''}</small></button>`}).join('');
+  $('#cats').innerHTML=cats.map(c=>{const d=dayFor(S.teachers,c,S.kc);return `<button class="cat ${S.cat===c?'on':''}" data-c="${c}"><b>${c==='bidang'?'Subject Teachers':'Homeroom Teacher'}</b><small>${CATD[c]}${d?' · '+esc(fmtShort(d))+(levelsOn(S.teachers,c,d)?' (Level '+levelsOn(S.teachers,c,d)+')':''):''}</small></button>`}).join('');
   $('#cats').hidden=!S.kc||cats.length<2;
   if(!S.cat||!S.kc){$('#lvl2').innerHTML='';$('#tlist').innerHTML=S.kc&&!cats.length?'<p class="empty">Belum ada jadwal untuk kelas ini.</p>':'';return}
   const inC=S.teachers.filter(t=>catOf(t)===S.cat&&teachesC(t,S.kc));let list=inC;
@@ -486,7 +486,7 @@ function renderId(){const P=S.prof;if(P){[['#pName','parentName'],['#pEmail','em
   $('#sClass').innerHTML='<option value="">Silakan pilih</option>'+cls.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
   $('#savedNote').hidden=!P;if(P)$('#savedWho').textContent=P.parentName+' · '+P.studentName+(P.studentClass?' ('+P.studentClass+')':'')}
 function nextLinks(b){const cc=b.studentClass,bt=S.teachers.find(t=>t.id===b.teacherId),bc=bt?catOf(bt):'';const out=[];
-  if(bc!=='kelas'&&S.teachers.some(t=>catOf(t)==='kelas'&&teachesC(t,cc)))out.push(`<button class="chip" data-next="kelas|">Homeroom Teacher &amp; Munaqosyah ${esc(cc)}</button>`);
+  if(bc!=='kelas'&&S.teachers.some(t=>catOf(t)==='kelas'&&teachesC(t,cc)))out.push(`<button class="chip" data-next="kelas|">Homeroom Teacher ${esc(cc)}</button>`);
   if(S.teachers.some(t=>catOf(t)==='bidang'&&t.id!==b.teacherId&&teachesC(t,cc)))out.push(`<button class="chip" data-next="bidang|">Subject Teachers${bc==='bidang'?' lain':''}</button>`);
   return out.length?`<div class="note" style="white-space:normal"><b>Mau daftar lagi untuk ${esc(b.studentName)}?</b> Data Anda sudah tersimpan, tinggal pilih jam.<div class="row" style="margin-top:8px">${out.join('')}</div></div>`:''}
 function renderDone(){const b=S.last;if(!b)return go(1);
